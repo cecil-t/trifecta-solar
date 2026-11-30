@@ -595,6 +595,8 @@ h3.sub, h2.sub { font-size: .8rem; text-transform: uppercase; letter-spacing: .0
 .table-sched tr.visit-due > td { background: var(--orange-50); }
 .sched-hint { padding: .1rem 1rem .8rem; margin: 0; border-bottom: 1px solid var(--border); }
 .visit-break { flex-basis: 100%; height: 0; }
+.visit-add label.visit-note { flex: 1 1 100%; }
+.visit-add textarea { padding: .4rem .5rem; font-size: .88rem; min-height: 3.6rem; resize: vertical; }
 .visit-add .visit-finished { flex: 0 1 auto; min-height: 0; font-size: .85rem; padding-bottom: .45rem; }
 .visit-add-hint { padding: 0 1rem .8rem; margin: 0; background: #fafbfa; border-radius: 0 0 var(--radius) var(--radius); }
 form.visit-add[data-visit-add] { border-radius: 0; }

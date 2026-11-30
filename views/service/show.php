@@ -195,7 +195,7 @@ $coverageSelect = static function () use ($t): string {
 							<label class="short">Man-hours <input type="text" name="man_hours" inputmode="decimal"></label>
 							<label class="short">Parts ($) <input type="text" name="parts" inputmode="decimal"></label>
 							<label class="grow">Parts used <input type="text" name="parts_note" maxlength="200"></label>
-							<label class="grow-2">What was done <input type="text" name="note"></label>
+							<label class="visit-note">What was done <textarea name="note" rows="2" data-autogrow></textarea></label>
 							<?php if (!$t['completed_on']): ?><label class="boxwrap visit-finished"><input type="checkbox" name="finished" value="1"> This finished the job</label><?php endif; ?>
 							<button class="btn btn-primary btn-small" name="action" value="confirm">Confirm visit</button>
 							<button class="btn btn-secondary btn-small" name="action" value="schedule">Save as scheduled</button>
@@ -231,7 +231,7 @@ $coverageSelect = static function () use ($t): string {
 						<label class="short">Man-hours <input type="text" name="man_hours" value="<?= e($vi['man_hours'] !== null ? Service::hours((float) $vi['man_hours']) : '') ?>" inputmode="decimal"></label>
 						<label class="short">Parts ($) <input type="text" name="parts" value="<?= $vi['parts_cents'] !== null ? e(number_format($vi['parts_cents'] / 100, 2, '.', '')) : '' ?>" inputmode="decimal"></label>
 						<label class="grow">Parts used <input type="text" name="parts_note" value="<?= e($vi['parts_note']) ?>" maxlength="200"></label>
-						<label class="grow-2">What was done <input type="text" name="note" value="<?= e($vi['note']) ?>"></label>
+						<label class="visit-note">What was done <textarea name="note" rows="2" data-autogrow><?= e($vi['note']) ?></textarea></label>
 						<button class="btn btn-primary btn-small">Save</button>
 						<button class="btn btn-ghost btn-small text-red" formaction="<?= $back ?>/visits/<?= (int) $vi['id'] ?>/delete" data-confirm="Remove this visit?">Remove</button>
 					</form>
@@ -250,7 +250,7 @@ $coverageSelect = static function () use ($t): string {
 		<label class="short" data-done-only>Man-hours <input type="text" name="man_hours" inputmode="decimal" placeholder="2"></label>
 		<label class="short" data-done-only>Parts ($) <input type="text" name="parts" inputmode="decimal" placeholder="0"></label>
 		<label class="grow" data-done-only>Parts used <input type="text" name="parts_note" maxlength="200" placeholder="e.g. 2 MC4 connectors"></label>
-		<label class="grow-2"><span data-note-label="What's planned">What was done</span> <input type="text" name="note" placeholder="e.g. Replaced bad MC4 on string 3" data-future-placeholder="e.g. Swap inverter, bring the RMA unit"></label>
+		<label class="visit-note"><span data-note-label="What's planned">What was done</span> <textarea name="note" rows="2" data-autogrow placeholder="e.g. Replaced bad MC4 on string 3" data-future-placeholder="e.g. Swap inverter, bring the RMA unit"></textarea></label>
 		<?php if (!$t['completed_on']): ?><label class="boxwrap visit-finished" data-done-only><input type="checkbox" name="finished" value="1"> This finished the job</label><?php endif; ?>
 		<button class="btn btn-secondary btn-small" data-label-future="Schedule visit">Add visit</button>
 	</form>

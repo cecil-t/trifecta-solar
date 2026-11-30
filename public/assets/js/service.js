@@ -27,7 +27,7 @@
 		if (!date || !button) return;
 		const nowLabel = button.textContent;
 		const noteNow = noteLabel ? noteLabel.textContent : '';
-		const noteInput = form.querySelector('input[data-future-placeholder]');
+		const noteInput = form.querySelector('[data-future-placeholder]');
 		const placeholderNow = noteInput ? noteInput.placeholder : '';
 		const update = () => {
 			const future = date.value !== '' && date.value > today();
