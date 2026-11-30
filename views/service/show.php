@@ -6,20 +6,40 @@ use App\Service;
 $status = Service::status($t);
 $site = Service::siteLine($t);
 $back = '/service/' . (int) $t['id'];
-$statusChip = match ($status) {
-	'open' => '<span class="chip chip-blue">Open</span>',
-	'scheduled' => '<span class="chip chip-blue">Scheduled ' . e(fmt_date($t['scheduled_on'])) . '</span>',
-	'to_invoice' => '<span class="chip chip-orange">Ready to invoice</span>',
-	default => '<span class="chip chip-green">Completed</span>',
-};
 $muted = static fn (string $s) => '<span class="muted">' . e($s) . '</span>';
+$needsInvoice = Service::needsInvoice($t);
+$today = date('Y-m-d');
+
+// Where the ticket is: Opened, Visits, Work complete, Invoiced (billed coverage only), Closed
+$steps = [['Opened', true], ['Visits', (int) $t['visit_count'] > 0], ['Work complete', (bool) $t['completed_on']]];
+if ($needsInvoice) {
+	$steps[] = ['Invoiced', (bool) (int) $t['invoiced']];
+}
+$steps[] = ['Closed', $status === 'done'];
+$current = null;
+foreach ($steps as $i => [, $done]) {
+	if (!$done && $current === null) {
+		$current = $i;
+	}
+}
+// Mark work complete asks for the coverage when the ticket has none
+$coverageSelect = static function () use ($t): string {
+	if ($t['coverage']) {
+		return '';
+	}
+	$out = '<select name="coverage" aria-label="Coverage" required><option value="">Coverage</option>';
+	foreach (Service::COVERAGE as $k => $l) {
+		$out .= '<option value="' . e($k) . '">' . e($l) . '</option>';
+	}
+	return $out . '</select>';
+};
 ?>
 <div class="project-head">
 	<div>
 		<a href="<?= e($listUrl) ?>" class="back">&larr; <?= str_starts_with($listUrl, '/search') ? 'Search results' : 'Service' ?></a>
 		<h1><span class="pnum"><?= e($t['ticket_number']) ?></span> <?= e($t['customer_name'] ?? '') ?><?= help_link('service') ?></h1>
 		<div class="badges">
-			<?= $statusChip ?>
+			<?= Service::chip($t) ?>
 			<?php if ($t['coverage']): ?><span class="chip"><?= e(Service::COVERAGE[$t['coverage']]) ?></span><?php endif; ?>
 			<?php if ((string) $t['trifecta_install'] === '0'): ?><span class="chip chip-purple">Not our install</span><?php endif; ?>
 		</div>
@@ -38,6 +58,12 @@ $muted = static fn (string $s) => '<span class="muted">' . e($s) . '</span>';
 	</div>
 </div>
 
+<ol class="ticket-steps" aria-label="Ticket progress">
+	<?php foreach ($steps as $i => [$label, $done]): ?>
+		<li class="<?= $done ? 'is-done' : ($i === $current ? 'is-current' : 'is-later') ?>"<?= $i === $current ? ' aria-current="step"' : '' ?>><span><?= e($label) ?></span></li>
+	<?php endforeach; ?>
+</ol>
+
 <div class="summary-grid summary-3">
 	<section class="card card-request">
 		<h2>Request</h2>
@@ -46,8 +72,8 @@ $muted = static fn (string $s) => '<span class="muted">' . e($s) . '</span>';
 			<dt>Opened</dt><dd><?= e(fmt_date($t['opened_on'])) ?></dd>
 			<dt>Came from</dt><dd><?= $t['source'] ? e(Service::SOURCES[$t['source']]) : $muted('Not set') ?></dd>
 			<dt>Owner</dt><dd><?= $t['owner_name'] ? e($t['owner_name']) : $muted('Not set') ?></dd>
-			<?php if ($t['scheduled_on'] && !$t['completed_on']): ?><dt>Scheduled</dt><dd><?= e(fmt_date($t['scheduled_on'])) ?></dd><?php endif; ?>
-			<dt>Completed</dt><dd><?= $t['completed_on'] ? e(fmt_date($t['completed_on'])) : $muted('Not yet') ?></dd>
+			<?php if ($t['scheduled_on'] && !$t['completed_on']): ?><dt>Next visit</dt><dd><?= e(fmt_date($t['scheduled_on'])) ?></dd><?php endif; ?>
+			<dt>Work complete</dt><dd><?= $t['completed_on'] ? e(fmt_date($t['completed_on'])) : $muted('Not yet') ?></dd>
 		</dl>
 	</section>
 
@@ -72,36 +98,62 @@ $muted = static fn (string $s) => '<span class="muted">' . e($s) . '</span>';
 		<?php endif; ?>
 	</section>
 
-	<section class="card">
-		<h2>Billing</h2>
+	<section class="card card-billing<?= $status === 'to_invoice' ? ' card-attn' : '' ?>" id="billing">
+		<h2><?= $status === 'to_invoice' ? 'Ready to invoice' : 'Billing' ?></h2>
 		<div class="metrics">
 			<div><span class="m-num"><?= (int) $t['trips'] ?></span><span class="m-label">Trips</span></div>
 			<div><span class="m-num"><?= e(Service::hours((float) $t['man_hours'])) ?: '0' ?></span><span class="m-label">Man-hours</span></div>
 			<div><span class="m-num"><?= e(Projects::money((int) $t['parts_cents'])) ?></span><span class="m-label">Parts</span></div>
 		</div>
 		<dl class="kv">
-			<dt>Coverage</dt><dd><?= $t['coverage'] ? e(Service::COVERAGE[$t['coverage']]) : $muted('Not set') ?></dd>
-			<dt>Amount</dt><dd><?= $t['bill_amount_cents'] !== null ? '<strong class="amount">' . e(Projects::money((int) $t['bill_amount_cents'])) . '</strong>' : $muted(Service::needsInvoice($t) ? 'Not set' : 'None') ?></dd>
-			<?php if ($t['billing_note']): ?><dt>Note</dt><dd><?= e($t['billing_note']) ?></dd><?php endif; ?>
-			<dt>Invoiced</dt><dd><?= (int) $t['invoiced'] ? 'Yes' . ($t['invoiced_on'] ? ' ' . e(fmt_date($t['invoiced_on'])) : '') . ($t['invoice_number'] ? ' &middot; #' . e($t['invoice_number']) : '') : (Service::needsInvoice($t) ? 'No' : $muted('Not needed')) ?></dd>
+			<dt>Coverage</dt><dd><?= $t['coverage'] ? e(Service::COVERAGE[$t['coverage']]) : '<span class="text-red">Not set</span>' ?></dd>
+			<?php if ($status === 'done'): ?>
+				<dt>Amount</dt><dd><?= $t['bill_amount_cents'] !== null ? '<strong class="amount">' . e(Projects::money((int) $t['bill_amount_cents'])) . '</strong>' : $muted($needsInvoice ? 'Not set' : 'None') ?></dd>
+				<?php if ($t['billing_note']): ?><dt>Note</dt><dd><?= e($t['billing_note']) ?></dd><?php endif; ?>
+				<dt>Invoiced</dt><dd><?= (int) $t['invoiced'] ? 'Yes' . ($t['invoiced_on'] ? ' ' . e(fmt_date($t['invoiced_on'])) : '') . ($t['invoice_number'] ? ' &middot; #' . e($t['invoice_number']) : '') : $muted($needsInvoice ? 'No' : 'Not needed') ?></dd>
+			<?php endif; ?>
 		</dl>
 
-		<?php if (!$t['completed_on']): ?>
-			<form method="post" action="<?= $back ?>/quick" class="quick-form">
+		<?php if ($status !== 'done'): ?>
+			<form method="post" action="<?= $back ?>/quick" class="note-form">
 				<?= Csrf::field() ?>
-				<input type="hidden" name="action" value="complete">
-				<input type="date" name="completed_on" value="<?= date('Y-m-d') ?>" aria-label="Completed date">
-				<button class="btn btn-secondary btn-small">Mark completed</button>
+				<input type="hidden" name="action" value="note">
+				<label for="billing-note" class="field-label">Billing note</label>
+				<div class="note-row">
+					<input type="text" id="billing-note" name="billing_note" value="<?= e($t['billing_note'] ?? '') ?>" maxlength="1000" placeholder="e.g. Quoted $4,700 for the upgrade, trip free">
+					<button class="btn btn-ghost btn-small">Save</button>
+				</div>
 			</form>
+		<?php endif; ?>
+
+		<?php if (!$t['completed_on']): ?>
+			<?php if ($t['scheduled_on']): ?>
+				<p class="quick-form muted small">Confirm or remove the scheduled visit before marking the work complete.</p>
+			<?php else: ?>
+				<form method="post" action="<?= $back ?>/quick" class="quick-form">
+					<?= Csrf::field() ?>
+					<input type="hidden" name="action" value="complete">
+					<input type="date" name="completed_on" value="<?= $today ?>" aria-label="Work completed date">
+					<?= $coverageSelect() ?>
+					<button class="btn btn-secondary btn-small">Mark work complete</button>
+				</form>
+				<p class="hint"><?= !$t['coverage'] ? 'Billable and SolarInsure then wait under Ready to invoice; Warranty and Closeout close.' : ($needsInvoice ? 'It then waits under Ready to invoice.' : 'The ticket then closes. ' . e(Service::COVERAGE[$t['coverage']]) . ' work is not invoiced.') ?></p>
+			<?php endif; ?>
 		<?php elseif ($status === 'to_invoice'): ?>
+			<?php if ($visits): ?>
+				<ul class="plain small invoice-visits">
+					<?php foreach ($visits as $vi): ?><li><?= e(fmt_date((string) $vi['visit_date'])) ?><?= $vi['crew'] ? ', ' . e($vi['crew']) : '' ?><?= $vi['man_hours'] !== null ? ', ' . e(Service::hours((float) $vi['man_hours'])) . ' man-hrs' : '' ?><?= $vi['parts_cents'] !== null ? ', ' . e(Projects::money((int) $vi['parts_cents'])) . ' parts' . ($vi['parts_note'] ? ' (' . e($vi['parts_note']) . ')' : '') : '' ?></li><?php endforeach; ?>
+				</ul>
+			<?php endif; ?>
 			<form method="post" action="<?= $back ?>/quick" class="quick-form quick-invoice">
 				<?= Csrf::field() ?>
 				<input type="hidden" name="action" value="invoiced">
-				<input type="text" name="bill_amount" value="<?= $t['bill_amount_cents'] !== null ? e(number_format($t['bill_amount_cents'] / 100, 2, '.', '')) : '' ?>" placeholder="Amount" inputmode="decimal" aria-label="Amount billed">
+				<input type="text" name="bill_amount" value="<?= $t['bill_amount_cents'] !== null ? e(number_format($t['bill_amount_cents'] / 100, 2, '.', '')) : '' ?>" placeholder="Amount" inputmode="decimal" aria-label="Amount billed" required>
 				<input type="text" name="invoice_number" placeholder="Invoice #" aria-label="Invoice number">
-				<input type="date" name="invoiced_on" value="<?= date('Y-m-d') ?>" aria-label="Invoice date">
+				<input type="date" name="invoiced_on" value="<?= $today ?>" aria-label="Invoice date">
 				<button class="btn btn-primary btn-small">Mark invoiced</button>
 			</form>
+			<p class="hint">Marking it invoiced closes the ticket.</p>
 		<?php endif; ?>
 	</section>
 </div>
@@ -117,30 +169,66 @@ $muted = static fn (string $s) => '<span class="muted">' . e($s) . '</span>';
 <section class="card card-flush" id="visits">
 	<div class="phase-title title-band">
 		<h2>Visits</h2>
-		<span class="muted small">Man-hours are on-site time for everyone who went (2 people for 3 hours = 6). Travel is covered by the trip. Parts are what we paid; a part the manufacturer sent under warranty is $0.</span>
+		<span class="muted small">One visit is one trip. Man-hours are on-site time for everyone who went (2 people for 3 hours = 6). Parts are what we paid; a part the manufacturer sent under warranty is $0. A visit dated after today is scheduled until it's confirmed.</span>
 	</div>
+
+	<?php if ($scheduled): ?>
+		<h3 class="sched-title">Scheduled</h3>
+		<table class="table table-visits table-sched">
+			<thead><tr><th>Date</th><th>Who's going</th><th>Plan</th><th></th></tr></thead>
+			<tbody>
+			<?php foreach ($scheduled as $vi): $due = (string) $vi['visit_date'] <= $today; ?>
+				<tr class="<?= $due ? 'visit-due' : '' ?>">
+					<td class="nowrap"><?= e(fmt_date((string) $vi['visit_date'])) ?><?php if ($due): ?><br><span class="chip chip-orange">Needs confirming</span><?php endif; ?></td>
+					<td><?= e($vi['crew'] ?? '') ?></td>
+					<td class="small"><?= nl2br(e($vi['plan'] ?? ''), false) ?></td>
+					<td class="nowrap"><button type="button" class="btn <?= $due ? 'btn-primary' : 'btn-ghost' ?> btn-small" data-toggle-next-row><?= $due ? 'Confirm' : 'Change' ?></button></td>
+				</tr>
+				<tr class="visit-edit-row" hidden>
+					<td colspan="4">
+						<form method="post" action="<?= $back ?>/visits/<?= (int) $vi['id'] ?>" class="visit-add visit-edit-form">
+							<?= Csrf::field() ?>
+							<label>Date <input type="date" name="visit_date" value="<?= e($vi['visit_date']) ?>" required></label>
+							<label class="grow">Who <input type="text" name="crew" value="<?= e($vi['crew']) ?>" maxlength="200"></label>
+							<label class="grow-2">Plan <input type="text" name="plan" value="<?= e($vi['plan']) ?>"></label>
+							<span class="visit-break"></span>
+							<label class="short">Man-hours <input type="text" name="man_hours" inputmode="decimal"></label>
+							<label class="short">Parts ($) <input type="text" name="parts" inputmode="decimal"></label>
+							<label class="grow">Parts used <input type="text" name="parts_note" maxlength="200"></label>
+							<label class="grow-2">What was done <input type="text" name="note"></label>
+							<?php if (!$t['completed_on']): ?><label class="boxwrap visit-finished"><input type="checkbox" name="finished" value="1"> This finished the job</label><?php endif; ?>
+							<button class="btn btn-primary btn-small" name="action" value="confirm">Confirm visit</button>
+							<button class="btn btn-secondary btn-small" name="action" value="schedule">Save as scheduled</button>
+							<button class="btn btn-ghost btn-small text-red" formaction="<?= $back ?>/visits/<?= (int) $vi['id'] ?>/delete" data-confirm="Remove this scheduled visit?">Remove</button>
+						</form>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+		<p class="hint sched-hint">After the trip, Confirm it with who went, man-hours and parts, and it moves into the list below. Save as scheduled changes only the date, who and plan.</p>
+	<?php endif; ?>
+
 	<table class="table table-visits">
-		<thead><tr><th>Date</th><th>Who went</th><th class="num">Man-hrs</th><th class="num">Trips</th><th class="num">Parts</th><th>What was done</th><th></th></tr></thead>
+		<thead><tr><th>Date</th><th>Who went</th><th class="num">Man-hrs</th><th class="num">Parts</th><th>What was done</th><th></th></tr></thead>
 		<tbody>
-		<?php if (!$visits): ?><tr><td colspan="7" class="empty">No visits yet.</td></tr><?php endif; ?>
+		<?php if (!$visits): ?><tr><td colspan="6" class="empty">No visits yet.</td></tr><?php endif; ?>
 		<?php foreach ($visits as $vi): ?>
 			<tr>
-				<td class="nowrap"><?= $vi['visit_date'] ? e(fmt_date($vi['visit_date'])) : $muted('No date') ?></td>
+				<td class="nowrap"><?= $vi['visit_date'] ? e(fmt_date($vi['visit_date'])) : $muted('No date') ?><?php if ((int) $vi['trips'] !== 1): ?><br><span class="muted small"><?= (int) $vi['trips'] ?> trips</span><?php endif; ?></td>
 				<td><?= e($vi['crew'] ?? '') ?></td>
 				<td class="num"><?= $vi['man_hours'] !== null ? e(Service::hours((float) $vi['man_hours'])) : '' ?></td>
-				<td class="num"><?= (int) $vi['trips'] ?></td>
 				<td class="num"><?= $vi['parts_cents'] !== null ? e(Projects::money((int) $vi['parts_cents'])) : '' ?><?php if ($vi['parts_note']): ?><br><span class="muted small"><?= e($vi['parts_note']) ?></span><?php endif; ?></td>
-				<td class="small"><?= nl2br(e($vi['note'] ?? ''), false) ?></td>
+				<td class="small"><?= nl2br(e($vi['note'] ?? ''), false) ?><?php if ($vi['plan']): ?><br><span class="muted">Plan: <?= e($vi['plan']) ?></span><?php endif; ?></td>
 				<td class="nowrap"><button type="button" class="btn btn-ghost btn-small" data-toggle-next-row>Edit</button></td>
 			</tr>
 			<tr class="visit-edit-row" hidden>
-				<td colspan="7">
+				<td colspan="6">
 					<form method="post" action="<?= $back ?>/visits/<?= (int) $vi['id'] ?>" class="visit-add visit-edit-form">
 						<?= Csrf::field() ?>
-						<label>Date <input type="date" name="visit_date" value="<?= e($vi['visit_date']) ?>"></label>
-						<label class="grow">Who went <input type="text" name="crew" value="<?= e($vi['crew']) ?>"></label>
+						<label>Date <input type="date" name="visit_date" value="<?= e($vi['visit_date']) ?>" max="<?= $today ?>" required></label>
+						<label class="grow">Who went <input type="text" name="crew" value="<?= e($vi['crew']) ?>" maxlength="200"></label>
 						<label class="short">Man-hours <input type="text" name="man_hours" value="<?= e($vi['man_hours'] !== null ? Service::hours((float) $vi['man_hours']) : '') ?>" inputmode="decimal"></label>
-						<label class="short">Trips <input type="number" name="trips" value="<?= (int) $vi['trips'] ?>" min="0"></label>
 						<label class="short">Parts ($) <input type="text" name="parts" value="<?= $vi['parts_cents'] !== null ? e(number_format($vi['parts_cents'] / 100, 2, '.', '')) : '' ?>" inputmode="decimal"></label>
 						<label class="grow">Parts used <input type="text" name="parts_note" value="<?= e($vi['parts_note']) ?>" maxlength="200"></label>
 						<label class="grow-2">What was done <input type="text" name="note" value="<?= e($vi['note']) ?>"></label>
@@ -152,20 +240,21 @@ $muted = static fn (string $s) => '<span class="muted">' . e($s) . '</span>';
 		<?php endforeach; ?>
 		</tbody>
 		<?php if (count($visits) > 1): ?>
-			<tfoot><tr><td colspan="2"><strong>Total</strong></td><td class="num"><strong><?= e(Service::hours((float) $t['man_hours'])) ?></strong></td><td class="num"><strong><?= (int) $t['trips'] ?></strong></td><td class="num"><strong><?= e(Projects::money((int) $t['parts_cents'])) ?></strong></td><td colspan="2"></td></tr></tfoot>
+			<tfoot><tr><td><strong>Total</strong></td><td><?= (int) $t['trips'] ?> trips</td><td class="num"><strong><?= e(Service::hours((float) $t['man_hours'])) ?></strong></td><td class="num"><strong><?= e(Projects::money((int) $t['parts_cents'])) ?></strong></td><td colspan="2"></td></tr></tfoot>
 		<?php endif; ?>
 	</table>
-	<form method="post" action="<?= $back ?>/visits" class="visit-add">
+	<form method="post" action="<?= $back ?>/visits" class="visit-add" data-visit-add>
 		<?= Csrf::field() ?>
-		<label>Date <input type="date" name="visit_date" value="<?= date('Y-m-d') ?>"></label>
-		<label class="grow">Who went <input type="text" name="crew" placeholder="e.g. Chris, Pat"></label>
-		<label class="short">Man-hours <input type="text" name="man_hours" inputmode="decimal" placeholder="2"></label>
-		<label class="short">Trips <input type="number" name="trips" value="1" min="0"></label>
-		<label class="short">Parts ($) <input type="text" name="parts" inputmode="decimal" placeholder="0"></label>
-		<label class="grow">Parts used <input type="text" name="parts_note" maxlength="200" placeholder="e.g. 2 MC4 connectors"></label>
-		<label class="grow-2">What was done <input type="text" name="note" placeholder="e.g. Replaced bad MC4 on string 3"></label>
-		<button class="btn btn-secondary btn-small">Add visit</button>
+		<label>Date <input type="date" name="visit_date" value="<?= $today ?>" required></label>
+		<label class="grow">Who <input type="text" name="crew" maxlength="200" placeholder="e.g. Chris, Pat"></label>
+		<label class="short" data-done-only>Man-hours <input type="text" name="man_hours" inputmode="decimal" placeholder="2"></label>
+		<label class="short" data-done-only>Parts ($) <input type="text" name="parts" inputmode="decimal" placeholder="0"></label>
+		<label class="grow" data-done-only>Parts used <input type="text" name="parts_note" maxlength="200" placeholder="e.g. 2 MC4 connectors"></label>
+		<label class="grow-2"><span data-note-label="What's planned">What was done</span> <input type="text" name="note" placeholder="e.g. Replaced bad MC4 on string 3" data-future-placeholder="e.g. Swap inverter, bring the RMA unit"></label>
+		<?php if (!$t['completed_on']): ?><label class="boxwrap visit-finished" data-done-only><input type="checkbox" name="finished" value="1"> This finished the job</label><?php endif; ?>
+		<button class="btn btn-secondary btn-small" data-label-future="Schedule visit">Add visit</button>
 	</form>
+	<p class="hint visit-add-hint">Pick a date after today to schedule a visit instead.</p>
 </section>
 
 <section class="card mt" id="log">
@@ -183,3 +272,5 @@ $muted = static fn (string $s) => '<span class="muted">' . e($s) . '</span>';
 	</form>
 	<?= App\View::partial('partials/activity', ['entries' => $activity, 'back' => $back . '#log']) ?>
 </section>
+
+<script src="<?= asset('assets/js/service.js') ?>"></script>

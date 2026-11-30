@@ -1,15 +1,9 @@
 <?php
 use App\Service;
 
-$tabs = ['active' => 'Open', 'to_invoice' => 'Ready to invoice', 'done' => 'Completed', 'all' => 'All'];
+$tabs = ['active' => 'Open', 'to_invoice' => 'Ready to invoice', 'done' => 'Closed', 'all' => 'All'];
 $qs = static fn (array $over) => '/service?' . http_build_query(array_filter(array_merge(['tab' => $tab, 'q' => $q], $over), static fn ($v) => $v !== '' && $v !== null));
-$statusChip = static fn (string $s) => match ($s) {
-	'open' => '<span class="chip chip-blue">Open</span>',
-	'scheduled' => '<span class="chip chip-blue">Scheduled</span>',
-	'to_invoice' => '<span class="chip chip-orange">Ready to invoice</span>',
-	default => '<span class="chip chip-green">Completed</span>',
-};
-// The Completed list folds earlier years (by ticket # year) under a click-to-open header
+// The Closed list folds earlier years (by ticket # year) under a click-to-open header
 $foldYears = !$searching && $tab === 'done';
 $thisYear = (int) date('Y');
 $groups = [];
@@ -68,8 +62,7 @@ $cols = 10;
 				<td class="num"><?= $t['bill_amount_cents'] !== null ? e(App\Projects::money((int) $t['bill_amount_cents'])) : '' ?></td>
 				<td class="small cell-owner"><?php if ($t['owner_initials']): ?><span title="<?= e($t['owner_name']) ?>"><?= e($t['owner_initials']) ?></span><?php endif; ?></td>
 				<td>
-					<?= $statusChip($t['status']) ?>
-					<?php if ($t['status'] === 'scheduled'): ?><div class="muted small"><?= e(fmt_date($t['scheduled_on'])) ?></div><?php endif; ?>
+					<?= Service::chip($t) ?>
 				</td>
 			</tr>
 		<?php endforeach; ?>

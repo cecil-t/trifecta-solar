@@ -575,7 +575,7 @@ h3.sub, h2.sub { font-size: .8rem; text-transform: uppercase; letter-spacing: .0
 	.table-service th:nth-child(6), .table-service td:nth-child(6), .table-service th:nth-child(7), .table-service td:nth-child(7) { display: none; }
 	.table-service th, .table-service td { padding-left: .6rem; padding-right: .6rem; }
 }
-.table-visits td:nth-child(6) { white-space: normal; min-width: 180px; }
+.table-visits:not(.table-sched) td:nth-child(5), .table-sched td:nth-child(3) { white-space: normal; min-width: 180px; }
 .quick-form { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin-top: .9rem; padding-top: .8rem; border-top: 1px solid var(--border); }
 .quick-form input { width: auto; flex: 1 1 110px; padding: .35rem .5rem; font-size: .85rem; }
 .quick-form input[type=date] { flex: 0 1 150px; }
@@ -589,12 +589,63 @@ h3.sub, h2.sub { font-size: .8rem; text-transform: uppercase; letter-spacing: .0
 .visit-add label.grow { flex: 1 1 160px; }
 .visit-add label.grow-2 { flex: 2 1 240px; }
 .visit-add input { padding: .4rem .5rem; font-size: .88rem; }
+/* Service: scheduled visits wait above Visits; one whose day has come asks to be confirmed */
+.sched-title { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: .8rem 1rem .2rem; }
+.table-sched { margin-bottom: 0; }
+.table-sched tr.visit-due > td { background: var(--orange-50); }
+.sched-hint { padding: .1rem 1rem .8rem; margin: 0; border-bottom: 1px solid var(--border); }
+.visit-break { flex-basis: 100%; height: 0; }
+.visit-add .visit-finished { flex: 0 1 auto; min-height: 0; font-size: .85rem; padding-bottom: .45rem; }
+.visit-add-hint { padding: 0 1rem .8rem; margin: 0; background: #fafbfa; border-radius: 0 0 var(--radius) var(--radius); }
+form.visit-add[data-visit-add] { border-radius: 0; }
+/* Service: where the ticket is, Opened > Visits > Work complete > Invoiced > Closed */
+.ticket-steps { display: flex; flex-wrap: wrap; gap: .3rem; list-style: none; margin: 0 0 1rem; padding: 0; font-size: .82rem; }
+.ticket-steps li { display: flex; align-items: center; gap: .3rem; color: var(--muted); }
+.ticket-steps li + li::before { content: "\203A"; color: var(--muted); }
+.ticket-steps span { padding: .2rem .7rem; border-radius: 999px; background: #eef1ef; }
+.ticket-steps li.is-done span { background: var(--green-50); color: #3f7a24; }
+.ticket-steps li.is-current span { background: var(--blue); color: #fff; font-weight: 600; }
+/* Service billing card: billing note, invoice step */
+.card-attn { box-shadow: 0 0 0 2px var(--orange) inset, var(--shadow); }
+.note-form { margin-top: .8rem; }
+.note-row { display: flex; gap: .4rem; margin-top: .25rem; }
+.note-row input { flex: 1 1 auto; padding: .35rem .5rem; font-size: .85rem; }
+.invoice-visits { margin-top: .6rem; }
+.card-billing .quick-form + .hint { margin-top: .4rem; }
+.invoice-visits li { padding: .15rem 0; }
+.quick-form select { width: auto; flex: 0 1 140px; padding: .35rem .5rem; font-size: .85rem; }
+/* New ticket: what system it is about, then the summary of what was picked */
+.picker-card { max-width: 760px; }
+.picker-card .hint { margin-top: .5rem; }
+.picker-alt { margin: .8rem 0 0; font-size: .9rem; }
+.ticket-ids { margin: 0 0 1rem; font-size: .92rem; }
+.ticket-ids summary { cursor: pointer; color: var(--muted); }
+.ticket-ids summary strong { color: var(--text); }
+.ticket-ids .link-like { color: var(--blue); text-decoration: underline; margin-left: .3rem; }
+.ticket-ids[open] .grid-form { margin-top: .6rem; }
+.sys-card { border: 1px solid var(--border); border-left: 4px solid var(--blue); border-radius: var(--radius-sm); background: var(--blue-50); padding: .7rem 1rem; }
+.sys-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.sys-name { font-weight: 700; font-size: 1.05rem; }
+.sys-change { font-size: .88rem; }
+.sys-line { margin: .25rem 0 0; font-size: .92rem; }
+.sys-facts { display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; margin: .6rem 0 0; padding: 0; font-size: .82rem; }
+.sys-facts li { background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: .1rem .6rem; }
+.sys-sub { margin: .7rem 0 0; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.sys-card .plain li { padding: .15rem 0; }
+.hint-suggest { color: var(--blue); font-weight: 600; }
 /* Ticket page: Request takes two of four columns on desktop, the full row on tablets.
    .summary-grid.summary-3 outranks the Reports page's general .summary-grid rule further down. */
 .summary-grid.summary-3 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .summary-3 .card-request { grid-column: span 2; }
 @media (max-width: 1100px) { .summary-grid.summary-3 { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) {
+	/* Scheduled visits stack on phones so the Confirm form fits the screen */
+	.table-sched thead { display: none; }
+	.table-sched, .table-sched tbody, .table-sched tr, .table-sched td { display: block; width: 100%; }
+	.table-sched tr:not(.visit-edit-row) td { border: 0; padding: .15rem 1rem; }
+	.table-sched tr:not(.visit-edit-row) td:first-child { padding-top: .7rem; font-weight: 600; }
+	.table-sched tr:not(.visit-edit-row) td:last-child { padding-bottom: .7rem; border-bottom: 1px solid var(--border); }
+	.table-sched td:nth-child(3) { min-width: 0; }
 	.summary-grid.summary-3 { grid-template-columns: 1fr; }
 	.summary-3 .card-request { grid-column: auto; }
 	.visit-add label, .visit-add label.short { flex: 1 1 40%; }

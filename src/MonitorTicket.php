@@ -144,10 +144,10 @@ final class MonitorTicket
 			$customer = self::matchCustomer($name);
 			if ($customer) {
 				$t['customer_id'] = (int) $customer['id'];
-				$notes[] = 'Customer ' . $customer['name'] . ' matched by name. Check it is the right one, and pick the project if we installed it.';
+				$notes[] = 'Customer ' . $customer['name'] . ' matched by name. Check it is the right one. If we installed it, use Change to pick the project.';
 			} else {
 				$t['new_customer_name'] = $name;
-				$notes[] = 'No customer or project matched "' . $name . '". Choose the customer, or pick + New customer (the name is filled in).';
+				$notes[] = 'No customer or project matched "' . $name . '". The name is filled in for a new customer; use Change to pick an existing one.';
 			}
 			foreach (['street', 'city', 'state', 'zip'] as $f) {
 				if (trim((string) ($s['site_' . $f] ?? '')) !== '') {

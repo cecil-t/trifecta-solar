@@ -39,7 +39,7 @@ final class SearchController
 			unset($p);
 
 			$tickets = Db::all(
-				'SELECT t.*, c.name AS customer_name, p.project_number
+				'SELECT t.*, c.name AS customer_name, p.project_number, ' . Service::visitColumns() . '
 				 FROM service_tickets t
 				 LEFT JOIN organizations c ON c.id = t.customer_id
 				 LEFT JOIN projects p ON p.id = t.project_id

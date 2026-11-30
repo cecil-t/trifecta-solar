@@ -141,9 +141,9 @@ final class ReportController
 	{
 		$f = $this->filters('ytd', false, false);
 		$tickets = Db::all(
-			"SELECT t.*, (SELECT COALESCE(SUM(trips), 0) FROM service_visits v WHERE v.ticket_id = t.id) AS trips,
-					(SELECT COALESCE(SUM(man_hours), 0) FROM service_visits v WHERE v.ticket_id = t.id) AS man_hours,
-					(SELECT COALESCE(SUM(parts_cents), 0) FROM service_visits v WHERE v.ticket_id = t.id) AS parts_cents
+			"SELECT t.*, (SELECT COALESCE(SUM(trips), 0) FROM service_visits v WHERE v.ticket_id = t.id AND v.confirmed = 1) AS trips,
+					(SELECT COALESCE(SUM(man_hours), 0) FROM service_visits v WHERE v.ticket_id = t.id AND v.confirmed = 1) AS man_hours,
+					(SELECT COALESCE(SUM(parts_cents), 0) FROM service_visits v WHERE v.ticket_id = t.id AND v.confirmed = 1) AS parts_cents
 			 FROM service_tickets t WHERE t.opened_on BETWEEN ? AND ?",
 			[$f['from'], $f['to']]
 		);
@@ -187,9 +187,9 @@ final class ReportController
 		// Warranty tickets in the last 12 months, and tickets that look miscoded
 		$tickets = Db::all(
 			"SELECT t.id, t.ticket_number, t.opened_on, t.coverage, t.project_id, t.description, c.name AS customer_name,
-					(SELECT COALESCE(SUM(trips), 0) FROM service_visits v WHERE v.ticket_id = t.id) AS trips,
-					(SELECT COALESCE(SUM(man_hours), 0) FROM service_visits v WHERE v.ticket_id = t.id) AS man_hours,
-					(SELECT COALESCE(SUM(parts_cents), 0) FROM service_visits v WHERE v.ticket_id = t.id) AS parts_cents
+					(SELECT COALESCE(SUM(trips), 0) FROM service_visits v WHERE v.ticket_id = t.id AND v.confirmed = 1) AS trips,
+					(SELECT COALESCE(SUM(man_hours), 0) FROM service_visits v WHERE v.ticket_id = t.id AND v.confirmed = 1) AS man_hours,
+					(SELECT COALESCE(SUM(parts_cents), 0) FROM service_visits v WHERE v.ticket_id = t.id AND v.confirmed = 1) AS parts_cents
 			 FROM service_tickets t LEFT JOIN organizations c ON c.id = t.customer_id
 			 WHERE t.opened_on >= ? ORDER BY t.opened_on DESC",
 			[$yearAgo]

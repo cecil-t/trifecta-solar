@@ -1,12 +1,7 @@
 <?php
+use App\Service;
 use App\Tasks;
 
-$statusChip = static fn (string $s) => match ($s) {
-	'open' => '<span class="chip chip-blue">Open</span>',
-	'scheduled' => '<span class="chip chip-blue">Scheduled</span>',
-	'to_invoice' => '<span class="chip chip-orange">Ready to invoice</span>',
-	default => '<span class="chip chip-green">Completed</span>',
-};
 $qp = rawurlencode($q);
 ?>
 <div class="page-head">
@@ -85,8 +80,7 @@ $qp = rawurlencode($q);
 				</td>
 				<td class="small cell-desc c-desc"><?= e(mb_strimwidth((string) $t['description'], 0, 110, '...')) ?></td>
 				<td>
-					<?= $statusChip($t['status']) ?>
-					<?php if ($t['status'] === 'scheduled'): ?><div class="muted small"><?= e(fmt_date($t['scheduled_on'])) ?></div><?php endif; ?>
+					<?= Service::chip($t) ?>
 				</td>
 			</tr>
 		<?php endforeach; ?>
