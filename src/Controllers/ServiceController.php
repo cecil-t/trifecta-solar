@@ -230,9 +230,13 @@ final class ServiceController
 				redirect('/service/' . $id);
 			}
 			$data['completed_on'] = $date;
-			if (!$before['coverage']) {
-				$data['coverage'] = $_POST['coverage'];
+		}
+		if ($action === 'coverage') {
+			if (!array_key_exists((string) ($_POST['coverage'] ?? ''), Service::COVERAGE)) {
+				flash('error', 'Choose the coverage.');
+				redirect('/service/' . $id . '#billing');
 			}
+			$data['coverage'] = (string) $_POST['coverage'];
 		}
 		if ($action === 'invoiced') {
 			$data['invoiced'] = 1;
@@ -260,16 +264,16 @@ final class ServiceController
 				default => 'Saved.',
 			});
 		}
-		redirect('/service/' . $id . ($action === 'note' ? '#billing' : ''));
+		redirect('/service/' . $id . (in_array($action, ['note', 'coverage'], true) ? '#billing' : ''));
 	}
 
 	/**
-	 * Why the work can't be marked complete yet, or null: coverage must be set (from the form when
-	 * the ticket has none) and no scheduled visit may be waiting.
+	 * Why the work can't be marked complete yet, or null: coverage must be set and no scheduled
+	 * visit may be waiting.
 	 */
 	private function completeError(array $t, string $date): ?string
 	{
-		if (!$t['coverage'] && !array_key_exists((string) ($_POST['coverage'] ?? ''), Service::COVERAGE)) {
+		if (!$t['coverage']) {
 			return 'Choose the coverage first, so the ticket is billed or closed correctly.';
 		}
 		$waiting = Db::value('SELECT visit_date FROM service_visits WHERE ticket_id = ? AND confirmed = 0 ORDER BY visit_date LIMIT 1', [(int) $t['id']]);

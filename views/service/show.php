@@ -22,17 +22,6 @@ foreach ($steps as $i => [, $done]) {
 		$current = $i;
 	}
 }
-// Mark work complete asks for the coverage when the ticket has none
-$coverageSelect = static function () use ($t): string {
-	if ($t['coverage']) {
-		return '';
-	}
-	$out = '<select name="coverage" aria-label="Coverage" required><option value="">Coverage</option>';
-	foreach (Service::COVERAGE as $k => $l) {
-		$out .= '<option value="' . e($k) . '">' . e($l) . '</option>';
-	}
-	return $out . '</select>';
-};
 ?>
 <div class="project-head">
 	<div>
@@ -106,7 +95,22 @@ $coverageSelect = static function () use ($t): string {
 			<div><span class="m-num"><?= e(Projects::money((int) $t['parts_cents'])) ?></span><span class="m-label">Parts</span></div>
 		</div>
 		<dl class="kv">
-			<dt>Coverage</dt><dd><?= $t['coverage'] ? e(Service::COVERAGE[$t['coverage']]) : '<span class="text-red">Not set</span>' ?></dd>
+			<dt>Coverage</dt>
+			<dd>
+				<?php if ($t['coverage']): ?>
+					<?= e(Service::COVERAGE[$t['coverage']]) ?>
+				<?php else: ?>
+					<form method="post" action="<?= $back ?>/quick" class="note-row">
+						<?= Csrf::field() ?>
+						<input type="hidden" name="action" value="coverage">
+						<select name="coverage" aria-label="Coverage" required>
+							<option value="">Not set</option>
+							<?php foreach (Service::COVERAGE as $k => $l): ?><option value="<?= e($k) ?>"><?= e($l) ?></option><?php endforeach; ?>
+						</select>
+						<button class="btn btn-ghost btn-small">Save</button>
+					</form>
+				<?php endif; ?>
+			</dd>
 			<?php if ($status === 'done'): ?>
 				<dt>Amount</dt><dd><?= $t['bill_amount_cents'] !== null ? '<strong class="amount">' . e(Projects::money((int) $t['bill_amount_cents'])) . '</strong>' : $muted($needsInvoice ? 'Not set' : 'None') ?></dd>
 				<?php if ($t['billing_note']): ?><dt>Note</dt><dd><?= e($t['billing_note']) ?></dd><?php endif; ?>
@@ -129,15 +133,16 @@ $coverageSelect = static function () use ($t): string {
 		<?php if (!$t['completed_on']): ?>
 			<?php if ($t['scheduled_on']): ?>
 				<p class="quick-form muted small">Confirm or remove the scheduled visit before marking the work complete.</p>
+			<?php elseif (!$t['coverage']): ?>
+				<p class="quick-form muted small">Set the coverage above, then mark the work complete here.</p>
 			<?php else: ?>
 				<form method="post" action="<?= $back ?>/quick" class="quick-form">
 					<?= Csrf::field() ?>
 					<input type="hidden" name="action" value="complete">
 					<input type="date" name="completed_on" value="<?= $today ?>" aria-label="Work completed date">
-					<?= $coverageSelect() ?>
 					<button class="btn btn-secondary btn-small">Mark work complete</button>
 				</form>
-				<p class="hint"><?= !$t['coverage'] ? 'Billable and SolarInsure then wait under Ready to invoice; Warranty and Closeout close.' : ($needsInvoice ? 'It then waits under Ready to invoice.' : 'The ticket then closes. ' . e(Service::COVERAGE[$t['coverage']]) . ' work is not invoiced.') ?></p>
+				<p class="hint"><?= $needsInvoice ? 'It then waits under Ready to invoice.' : 'The ticket then closes. ' . e(Service::COVERAGE[$t['coverage']]) . ' work is not invoiced.' ?></p>
 			<?php endif; ?>
 		<?php elseif ($status === 'to_invoice'): ?>
 			<?php if ($visits): ?>
