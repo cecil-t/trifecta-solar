@@ -51,7 +51,7 @@ $back = $isNew ? '/projects/' . (int) $p['id'] : '/commissions/' . (int) $c['id'
 		<input type="hidden" name="plan" value="<?= e((string) $v('plan')) ?>">
 	<?php endif; ?>
 	<section class="card band">
-		<h2>Job</h2>
+		<h2>Commission details</h2>
 		<div class="grid-form">
 			<?php if (!$isNew): ?>
 				<div class="checkfield span-2">
@@ -88,11 +88,16 @@ $back = $isNew ? '/projects/' . (int) $p['id'] : '/commissions/' . (int) $c['id'
 				</select>
 			</label>
 			<label>Referred by <input type="text" name="referrer_name" value="<?= e((string) $v('referrer_name')) ?>" maxlength="200"></label>
-			<label>Status
+			<label>Commission status
 				<select name="status">
 					<option value="active" <?= $sel($v('status', 'active'), 'active') ?>>Active</option>
-					<option value="cancelled" <?= $sel($v('status'), 'cancelled') ?>>Cancelled (job cancelled)</option>
+					<option value="cancelled" <?= $sel($v('status'), 'cancelled') ?>>Cancelled (no commission owed)</option>
 				</select>
+				<?php if (!empty($p) && $p['hold_state'] === 'cancelled' && $v('status', 'active') === 'active'): ?>
+					<small class="hint text-red">The project is cancelled. Set this to Cancelled unless commission is still owed.</small>
+				<?php else: ?>
+					<small class="hint">This commission only. To cancel the job, use Hold / cancel on the project.</small>
+				<?php endif; ?>
 			</label>
 		</div>
 	</section>

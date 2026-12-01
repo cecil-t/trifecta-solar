@@ -126,6 +126,16 @@ final class Commissions
 	public const CHIPS = ['Owed' => 'chip-orange', 'Part paid' => 'chip-orange', 'Not due yet' => 'chip-blue', 'Waiting on final payment' => 'chip-blue',
 		'Paid' => 'chip-green', 'Paid in advance' => 'chip-green', 'Nothing owed' => 'chip-na', 'Cancelled' => 'chip-na'];
 
+	/**
+	 * A commission still active on a project that has been cancelled. Flagged, not cancelled
+	 * automatically: by policy nothing is paid before a job completes, but an outlier may have
+	 * money paid on it that someone has to decide about.
+	 */
+	public static function projectCancelled(array $c, ?string $phase): bool
+	{
+		return $c['status'] === 'active' && $phase === 'cancelled';
+	}
+
 	/** Where a job's commission comes due, for the "not due yet" hint. */
 	public static function dueLabel(): string
 	{

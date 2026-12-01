@@ -53,9 +53,13 @@ foreach ($payees as $p) {
 	<?php endif; ?>
 </div>
 
+<?php if (Commissions::projectCancelled($c, $phase)): ?>
+	<div class="flash flash-error" role="alert">The project is cancelled, but this commission is still active and counts toward what is owed.<?= $admin ? ' Edit it and set Commission status to Cancelled, unless commission is still owed.' : '' ?></div>
+<?php endif; ?>
+
 <div class="presales-top">
 	<section class="card band">
-		<h2>Job</h2>
+		<h2>Commission details</h2>
 		<dl class="kv">
 			<?php if ($c['project_id']): ?><dt>Project</dt><dd><a href="/projects/<?= (int) $c['project_id'] ?>"><?= e(trim($c['project_number'] . ' ' . $c['project_name'])) ?></a><?php if ($payStep): ?><div class="small muted">"<?= e($payStep['name']) ?>" <?= $payStep['done_date'] ? 'done ' . e(fmt_date($payStep['done_date'])) : 'open' ?></div><?php endif; ?></dd><?php endif; ?>
 			<?php if ($o): ?><dt>Opportunity</dt><dd><a href="/presales/<?= (int) $o['id'] ?>"><?= e($o['name']) ?></a><?= $c['design_id'] ? ' &middot; <a href="/presales/' . (int) $o['id'] . '/designs/' . (int) $c['design_id'] . '" class="small">sold build sheet</a>' : '' ?></dd><?php endif; ?>

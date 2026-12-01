@@ -2,7 +2,8 @@
 use App\Presales;
 
 /**
- * @var array  $rows       commission records with due, paid, balance, state (for one person when filtered)
+ * @var array  $rows       commission records with due, paid, balance, state, flag (for one person when filtered)
+ * @var array  $flagged    id, label: commissions still active on a cancelled project (whatever the tab)
  * @var array  $total      column totals
  * @var array  $counts     owed, paid, all, cancelled
  * @var string $tab        owed | notdue | paid | all | cancelled
@@ -28,6 +29,14 @@ $chip = App\Commissions::CHIPS;
 		<p class="muted"><?= $admin ? 'Every sold job, what each salesperson is owed and what has been paid, oldest first. Commission comes due ' . App\Commissions::dueLabel() . '; closing its "Pay sales commission" step marks it paid.' : 'Your sold jobs, what you are owed and what has been paid, oldest first. Commission comes due ' . App\Commissions::dueLabel() . '.' ?><?= $person && $admin ? ' Amounts are ' . e($personName) . '\'s share.' : '' ?></p>
 	</div>
 </div>
+
+<?php if ($flagged): ?>
+	<div class="flash flash-error" role="alert">
+		<strong>Project cancelled, commission still active:</strong>
+		<?php foreach ($flagged as $i => $f): ?><?= $i ? ', ' : ' ' ?><a href="/commissions/<?= (int) $f['id'] ?>"><?= e($f['label']) ?></a><?php endforeach; ?>.
+		Edit <?= count($flagged) === 1 ? 'it' : 'each one' ?> and set Commission status to Cancelled, unless commission is still owed on it.
+	</div>
+<?php endif; ?>
 
 <div class="tabs">
 	<?php foreach ($tabs as $k => $label): ?>
@@ -85,7 +94,7 @@ $chip = App\Commissions::CHIPS;
 				<td class="num"><strong><?= e($m($r['due'])) ?></strong></td>
 				<td class="num"><?= e($m($r['paid'])) ?></td>
 				<td class="num <?= $r['balance'] > 0.005 && $r['state'] !== 'Not due yet' ? 'text-orange' : '' ?>"><?= e($m($r['balance'])) ?></td>
-				<td class="nowrap"><span class="chip <?= $chip[$r['state']] ?? '' ?>"<?= $r['phase'] && $r['state'] === 'Not due yet' ? ' title="Project is in ' . e(App\Tasks::PHASE_LABELS[$r['phase']] ?? '') . '; due at Closeout"' : '' ?>><?= e($r['state']) ?></span></td>
+				<td class="nowrap"><span class="chip <?= $chip[$r['state']] ?? '' ?>"<?= $r['phase'] && $r['state'] === 'Not due yet' ? ' title="Project is in ' . e(App\Tasks::PHASE_LABELS[$r['phase']] ?? '') . '; due at Closeout"' : '' ?>><?= e($r['state']) ?></span><?php if ($r['flag']): ?><div class="mt-xs"><span class="chip chip-red">Project cancelled</span></div><?php endif; ?></td>
 			</tr>
 		<?php endforeach; ?>
 		</tbody>

@@ -131,8 +131,9 @@ final class Draws
 	}
 
 	/**
-	 * One person's active jobs with a balance: the record, their balance, whether it is due, and its state.
-	 * @return list<array{c:array, balance:float, due:bool, state:string}>
+	 * One person's active jobs with a balance: the record, their balance, whether it is due, its state,
+	 * and flag (the project is cancelled but the commission is still active).
+	 * @return list<array{c:array, balance:float, due:bool, state:string, flag:bool}>
 	 */
 	public static function jobs(int $userId): array
 	{
@@ -148,7 +149,8 @@ final class Draws
 			}
 			$st = $states[(int) $c['id']];
 			$out[] = ['c' => $c, 'balance' => $p['balance'], 'due' => $st['due'],
-				'state' => Commissions::status($c, $p['due'], $p['paid'], $st['due'], $st['waiting'])];
+				'state' => Commissions::status($c, $p['due'], $p['paid'], $st['due'], $st['waiting']),
+				'flag' => Commissions::projectCancelled($c, $st['phase'])];
 		}
 		return $out;
 	}

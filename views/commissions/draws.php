@@ -97,6 +97,10 @@ foreach (array_slice($lines, 6) as $l) {
 
 <section class="card band mt">
 	<h2>Jobs with a balance</h2>
+	<?php $flagSum = array_sum(array_map(static fn ($j) => $j['flag'] ? $j['balance'] : 0.0, $jobs)); ?>
+	<?php if ($flagSum > 0.005): ?>
+		<div class="flash flash-error" role="alert">Includes <?= e($m($flagSum)) ?> on a cancelled project, counted in the numbers above. Cancel that commission unless it is still owed.</div>
+	<?php endif; ?>
 	<div class="table-wrap">
 		<table class="table table-tight">
 			<thead><tr><th>Job</th><th>Signed</th><th>Status</th><th class="num">Balance</th></tr></thead>
@@ -106,7 +110,7 @@ foreach (array_slice($lines, 6) as $l) {
 				<tr data-href="/commissions/<?= (int) $j['c']['id'] ?>">
 					<td><a href="/commissions/<?= (int) $j['c']['id'] ?>"><?= e($job($j['c'])) ?></a><?= (int) $j['c']['handoff_user_id'] === (int) $u['id'] ? ' <span class="muted small">(handoff share)</span>' : '' ?></td>
 					<td class="nowrap"><?= $j['c']['signed_on'] ? e(fmt_date($j['c']['signed_on'])) : '' ?></td>
-					<td class="nowrap"><span class="chip <?= e(Commissions::CHIPS[$j['state']] ?? '') ?>"><?= e($j['state']) ?></span></td>
+					<td class="nowrap"><span class="chip <?= e(Commissions::CHIPS[$j['state']] ?? '') ?>"><?= e($j['state']) ?></span><?= $j['flag'] ? ' <span class="chip chip-red">Project cancelled</span>' : '' ?></td>
 					<td class="num"><?= e($m($j['balance'])) ?></td>
 				</tr>
 			<?php endforeach; ?>

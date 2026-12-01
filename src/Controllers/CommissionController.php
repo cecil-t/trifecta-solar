@@ -26,7 +26,7 @@ final class CommissionController
 		'referrer_name' => 'Referred by', 'contract_amount' => 'Commissionable amount', 'commission' => 'Commission',
 		'self_gen' => 'Self-generated bonus', 'payouts' => 'Other payouts', 'payouts_note' => 'Other payouts note',
 		'referral_bonus' => 'Referral bonus', 'referral_paid_on' => 'Referral bonus paid', 'referral_w9' => 'Referrer W-9 on file',
-		'status' => 'Status', 'notes' => 'Notes',
+		'status' => 'Commission status', 'notes' => 'Notes',
 	];
 
 	public function index(): void
@@ -66,6 +66,7 @@ final class CommissionController
 			}
 		}
 		$rows = [];
+		$flagged = [];
 		$counts = ['owed' => 0, 'notdue' => 0, 'paid' => 0, 'all' => 0, 'cancelled' => 0];
 		$total = ['contract' => 0.0, 'commission' => 0.0, 'self_gen' => 0.0, 'payouts' => 0.0, 'adjust' => 0.0, 'due' => 0.0, 'paid' => 0.0, 'balance' => 0.0,
 			'due_now' => 0.0, 'not_due' => 0.0];
@@ -83,6 +84,10 @@ final class CommissionController
 			}
 			$st = $states[(int) $c['id']];
 			$phase = $st['phase'];
+			$flag = Commissions::projectCancelled($c, $phase);
+			if ($flag) {
+				$flagged[] = ['id' => (int) $c['id'], 'label' => $c['project_id'] ? trim($c['project_number'] . ' ' . $c['project_name']) : (string) $c['job_name']];
+			}
 			$status = Commissions::status($c, $due, $paid, $st['due'], $st['waiting']);
 			$bucket = match ($status) {
 				'Cancelled' => 'cancelled',
@@ -98,7 +103,7 @@ final class CommissionController
 				continue;
 			}
 			$row = $c + ['due' => $due, 'paid' => $paid, 'adjust' => $adjust, 'balance' => round($due - $paid, 2), 'state' => $status,
-				'phase' => $phase];
+				'phase' => $phase, 'flag' => $flag];
 			$rows[] = $row;
 			foreach (['commission', 'self_gen', 'payouts'] as $k) {
 				$total[$k] += (float) $c[$k];
@@ -126,7 +131,7 @@ final class CommissionController
 		View::render('commissions/index', [
 			'draws' => $draws, 'dueAt' => Draws::dueAt(), 'warnPct' => Draws::warnPct(),
 			'title' => 'Sales commissions',
-			'rows' => $rows, 'total' => $total, 'counts' => $counts, 'tab' => $tab, 'year' => $year, 'person' => $person,
+			'rows' => $rows, 'flagged' => $flagged, 'total' => $total, 'counts' => $counts, 'tab' => $tab, 'year' => $year, 'person' => $person,
 			'admin' => $admin, 'referrals' => $referrals,
 			'years' => array_column(Db::all("SELECT DISTINCT substr(signed_on, 1, 4) AS y FROM commissions WHERE signed_on IS NOT NULL ORDER BY y DESC"), 'y'),
 			'people' => $admin ? $this->people() : [],
