@@ -30,6 +30,12 @@ final class ReportController
 		'production' => ['Production', 'Monitored production against each project\'s estimate, how accurate the estimates are, and production guarantees.'],
 		'opportunities' => ['Opportunities', 'Sales pipeline by salesperson: open, sold and lost quotes, win rate, pricing, overrides, and quotes going cold.'],
 		'rebates' => ['Utility rebates', 'Projects with a utility rebate: where each one stands, its step dates, notes and history.'],
+		'materials' => ['Material planning', 'Panels, inverters or another material on every active project: received, on order and not yet ordered, with equipment and notes. No dollars, made to print for a supplier.'],
+	];
+
+	/** Sections of the Material planning report, in page order. */
+	public const MATERIAL_SECTIONS = [
+		'received' => 'Received', 'on_order' => 'On order', 'not_ordered' => 'Not yet ordered', 'on_hold' => 'On hold',
 	];
 
 	/** The reports this user may open (Opportunities is for salespeople and admins). */
@@ -482,6 +488,190 @@ final class ReportController
 			'filter' => ['show' => $show, 'utility' => $utility, 'q' => (string) ($_GET['q'] ?? '')],
 			'today' => date('Y-m-d'),
 		]);
+	}
+
+	// ------------------------------------------------------------------ materials
+
+	/**
+	 * Material planning: one Materials step (Panels, Inverters...) on every active project, for
+	 * forecast meetings with a supplier. A completed date means received, a target date without
+	 * one means on order (expected), neither means not yet ordered. On hold projects come last.
+	 * Steps marked Not needed are left out, and so are completed and cancelled projects.
+	 * Panels, inverters and batteries list the project's system equipment with totals by model.
+	 */
+	public function materials(): void
+	{
+		$types = self::materialTypes();
+		$type = (string) ($_GET['type'] ?? '');
+		if (!in_array($type, $types, true)) {
+			$type = $types[0] ?? 'Panels';
+		}
+		$kind = self::equipmentKind($type);
+
+		$projects = Db::all(
+			"SELECT p.*, c.name AS customer_name FROM projects p LEFT JOIN organizations c ON c.id = p.customer_id
+			 WHERE (p.hold_state IS NULL OR p.hold_state <> 'cancelled') AND p.archived_at IS NULL"
+		);
+		$tasks = Tasks::forProjects(array_column($projects, 'id'));
+
+		$rows = [];
+		$notNeeded = 0;
+		foreach ($projects as $p) {
+			$id = (int) $p['id'];
+			$all = $tasks[$id] ?? [];
+			$status = Tasks::status($p, $all);
+			if (!in_array($status['phase'], ['pre_install', 'installation', 'closeout'], true)) {
+				continue;
+			}
+			$step = self::materialStep($all, $type);
+			if (!$step) {
+				continue;
+			}
+			if ((string) $step['needed'] === '0') {
+				$notNeeded++;
+				continue;
+			}
+			$install = null;
+			foreach ($all as $t) {
+				if ($t['gate'] === 'install_started') {
+					$install = $t;
+					break;
+				}
+			}
+			$material = $step['done_date'] ? 'received' : ($step['target_date'] ? 'on_order' : 'not_ordered');
+			$rows[] = [
+				'p' => $p, 'step' => $step, 'material' => $material,
+				'section' => $p['hold_state'] === 'on_hold' ? 'on_hold' : $material,
+				'contract' => $status['start_date'],
+				'install' => $install ? ($install['done_date'] ?: $install['target_date']) : null,
+				'install_started' => (bool) ($install['done_date'] ?? null),
+				'equipment' => [],
+			];
+		}
+
+		// System equipment for this kind of material, one query for every project shown
+		$unit = ['modules' => 'kW DC', 'inverters' => 'kW AC', 'batteries' => 'kWh'][$kind] ?? null;
+		if ($kind && $rows) {
+			$in = implode(',', array_map(static fn ($r) => (int) $r['p']['id'], $rows));
+			$col = ['modules' => 'watts', 'inverters' => 'ac_kw', 'batteries' => 'kwh'][$kind];
+			$byProject = [];
+			foreach (Db::all("SELECT project_id, qty, $col AS rating, description FROM project_$kind WHERE project_id IN ($in) ORDER BY sort_order, id") as $e) {
+				$rating = $e['rating'] === null ? null : (float) $e['rating'];
+				$desc = trim((string) $e['description']);
+				$byProject[(int) $e['project_id']][] = [
+					'qty' => (int) $e['qty'], 'description' => $desc, 'rating' => $rating,
+					'key' => mb_strtolower($desc) . '|' . ($rating ?? ''),
+					'label' => ($desc !== '' ? $desc : 'Model not entered') . ($rating !== null ? ' (' . self::ratingLabel($kind, $rating) . ')' : ''),
+					'amount' => $rating === null ? 0.0 : (int) $e['qty'] * $rating / ($kind === 'modules' ? 1000 : 1),
+				];
+			}
+			foreach ($rows as &$r) {
+				$r['equipment'] = $byProject[(int) $r['p']['id']] ?? [];
+			}
+			unset($r);
+		}
+
+		// Group into sections, each in the order that matters to a supplier
+		$sections = array_fill_keys(array_keys(self::MATERIAL_SECTIONS), []);
+		foreach ($rows as $r) {
+			$sections[$r['section']][] = $r;
+		}
+		$sorts = [
+			'received' => static fn ($r) => [-strtotime((string) $r['step']['done_date']), $r['p']['project_number']],
+			'on_order' => static fn ($r) => [$r['step']['target_date'], $r['install'] ?? '9999', $r['p']['project_number']],
+			'not_ordered' => static fn ($r) => [$r['install'] ?? '9999', $r['contract'] ?? '9999', $r['p']['project_number']],
+			'on_hold' => static fn ($r) => [$r['contract'] ?? '9999', $r['p']['project_number']],
+		];
+		foreach ($sections as $key => &$list) {
+			usort($list, static fn ($a, $b) => $sorts[$key]($a) <=> $sorts[$key]($b));
+		}
+		unset($list);
+
+		// Totals by model: rows are models, columns are sections
+		$models = [];
+		$missing = array_fill_keys(array_keys(self::MATERIAL_SECTIONS), 0);
+		if ($kind) {
+			foreach ($rows as $r) {
+				if (!$r['equipment']) {
+					$missing[$r['section']]++;
+				}
+				foreach ($r['equipment'] as $e) {
+					$m = &$models[$e['key']];
+					$m ??= ['label' => $e['label'], 'cells' => []];
+					$c = &$m['cells'][$r['section']];
+					$c ??= ['qty' => 0, 'amount' => 0.0];
+					$c['qty'] += $e['qty'];
+					$c['amount'] += $e['amount'];
+					unset($m, $c);
+				}
+			}
+			uasort($models, static fn ($a, $b) => strnatcasecmp($a['label'], $b['label']));
+		}
+
+		View::render('reports/materials', [
+			'title' => 'Material planning: ' . $type, 'report' => 'materials',
+			'types' => $types, 'type' => $type, 'kind' => $kind, 'unit' => $unit,
+			'sections' => $sections, 'models' => $models, 'missing' => $missing,
+			'not_needed' => $notNeeded, 'today' => date('Y-m-d'),
+		]);
+	}
+
+	/** Steps of the Materials task: the template's, then any other names used on projects. */
+	public static function materialTypes(): array
+	{
+		$names = array_column(Db::all(
+			"SELECT c.name FROM task_templates c JOIN task_templates m ON m.id = c.parent_id
+			 WHERE m.parent_id IS NULL AND m.name = 'Materials' ORDER BY c.sort_order, c.id"
+		), 'name');
+		foreach (Db::all(
+			"SELECT DISTINCT c.name FROM project_tasks c JOIN project_tasks m ON m.id = c.parent_id
+			 WHERE m.parent_id IS NULL AND m.name = 'Materials' ORDER BY c.name"
+		) as $r) {
+			if (!in_array($r['name'], $names, true)) {
+				$names[] = $r['name'];
+			}
+		}
+		return $names;
+	}
+
+	/** The project's step of that name under its Materials task, or null. */
+	private static function materialStep(array $tasks, string $type): ?array
+	{
+		$materials = null;
+		foreach ($tasks as $t) {
+			if ($t['parent_id'] === null && $t['name'] === 'Materials') {
+				$materials = (int) $t['id'];
+				break;
+			}
+		}
+		foreach ($tasks as $t) {
+			if ($materials !== null && (int) $t['parent_id'] === $materials && mb_strtolower($t['name']) === mb_strtolower($type)) {
+				return $t;
+			}
+		}
+		return null;
+	}
+
+	/** Which system equipment list goes with a material, by words in its name. */
+	private static function equipmentKind(string $type): ?string
+	{
+		$t = mb_strtolower($type);
+		return match (true) {
+			str_contains($t, 'panel') || str_contains($t, 'module') => 'modules',
+			str_contains($t, 'inverter') => 'inverters',
+			str_contains($t, 'batter') => 'batteries',
+			default => null,
+		};
+	}
+
+	private static function ratingLabel(string $kind, float $rating): string
+	{
+		$n = rtrim(rtrim(number_format($rating, 2, '.', ''), '0'), '.');
+		return match ($kind) {
+			'modules' => $n . ' W',
+			'inverters' => $n . ' kW',
+			default => $n . ' kWh',
+		};
 	}
 
 	// ------------------------------------------------------------------ production

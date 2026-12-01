@@ -2253,3 +2253,23 @@ label.radio-line input { width: 1rem; margin: 0 .55rem 0 0; vertical-align: -.1r
 @media (prefers-reduced-motion: reduce) { .btn.is-busy::before { animation-duration: 2.4s; } }
 .update-current { margin: .5rem 0 0; }
 .update-current + .update-current { margin-top: .2rem; }
+
+/* ---------- material planning report ---------- */
+.table-materials { table-layout: fixed; min-width: 900px; }
+.table-materials td { vertical-align: top; white-space: normal; }
+.table-materials td:nth-child(1), .table-materials td:nth-child(5), .table-materials td:nth-child(6) { overflow-wrap: anywhere; }
+.table-materials th:nth-child(1) { width: 22%; }
+.table-materials th:nth-child(2), .table-materials th:nth-child(3), .table-materials th:nth-child(4) { width: 11%; }
+.table-materials th:nth-child(5) { width: 23%; }
+.table-materials.no-equip th:nth-child(5) { width: auto; }
+.material-equip { list-style: none; margin: 0; padding: 0; }
+.material-equip li { padding: .1rem 0; white-space: normal; }
+.table-material-totals td:first-child { white-space: normal; }
+.table-material-totals tfoot td { font-weight: 600; border-top: 2px solid var(--border); }
+@media print {
+	.table-materials { min-width: 0; font-size: .82rem; }
+	.table-materials th, .table-materials td { padding-left: .4rem; padding-right: .4rem; }
+	.material-section { break-inside: auto; }
+	.material-section .phase-title, .table-materials thead { break-after: avoid; }
+	.table-materials tr { break-inside: avoid; }
+}
