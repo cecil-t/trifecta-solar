@@ -110,8 +110,13 @@
 			const box = del.closest('[data-rows]');
 			const row = del.closest('.eq-row, .pl-row');
 			const rows = box.querySelectorAll(':scope > .eq-row, :scope > .pl-row');
+			const plBlock = form && row.classList.contains('pl-row') ? row.closest('.pl-block[data-cat]') : null;
 			if (rows.length > 1) {
 				row.remove();
+			} else if (plBlock && lineIsBlank(row)) {
+				// x on a category's only row, already blank: the whole category folds away until added back
+				foldCategory(plBlock);
+				return;
 			} else {
 				row.querySelectorAll('input:not([type=hidden]), select, textarea').forEach((i) => {
 					if (i.type === 'checkbox' || i.type === 'radio') i.checked = false; else if (i.tagName === 'SELECT') i.selectedIndex = 0; else i.value = '';
@@ -290,7 +295,7 @@
 	// Switching to Rooftop opens Structural analysis if it is still folded
 	if (installSel) {
 		installSel.addEventListener('change', () => {
-			if (installSel.value !== 'roof') return;
+			if (installSel.value !== 'roof' || hiddenList().includes('structural')) return;
 			const block = form.querySelector('.pl-block[data-cat="structural"][hidden]');
 			if (!block) return;
 			block.hidden = false;
@@ -313,6 +318,51 @@
 		});
 	}
 
+	// ---- Categories removed with the x on their only blank row. The list rides along in a hidden
+	// field so the sheet remembers them; "Add a line for" brings them back.
+	const hiddenCats = document.getElementById('hidden-cats');
+	const hiddenList = () => (hiddenCats && hiddenCats.value ? hiddenCats.value.split(',') : []);
+	function setHidden(cat, on) {
+		if (!hiddenCats) return;
+		const list = hiddenList().filter((c) => c !== cat);
+		if (on) list.push(cat);
+		hiddenCats.value = list.join(',');
+	}
+	function lineIsBlank(row) {
+		const sel = row.querySelector('.pl-select');
+		if (sel && sel.value !== '') return false;
+		return !Array.from(row.querySelectorAll('input[type=text]')).some((i) => i.value.trim() !== '');
+	}
+	function foldCategory(block) {
+		const cat = block.dataset.cat;
+		const label = (block.querySelector('.pl-cat') || {}).textContent || cat;
+		block.hidden = true;
+		let more = form.querySelector('.pl-more');
+		if (!more) {
+			more = document.createElement('div');
+			more.className = 'pl-more';
+			const lbl = document.createElement('span');
+			lbl.className = 'field-label';
+			lbl.textContent = 'Add a line for';
+			more.appendChild(lbl);
+			const blocks = form.querySelectorAll('.pl-block[data-cat]');
+			blocks[blocks.length - 1].after(more);
+		}
+		if (!more.querySelector('[data-show-cat="' + cat + '"]')) {
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'btn btn-ghost btn-small';
+			btn.dataset.showCat = cat;
+			btn.textContent = '+ ' + label;
+			// keep the buttons in the same order as the categories
+			const order = Array.from(form.querySelectorAll('.pl-block[data-cat]')).map((b) => b.dataset.cat);
+			const next = Array.from(more.querySelectorAll('[data-show-cat]')).find((b) => order.indexOf(b.dataset.showCat) > order.indexOf(cat));
+			if (next) next.before(btn); else more.appendChild(btn);
+		}
+		setHidden(cat, true);
+		schedule();
+	}
+
 	// Folded categories open from the "Add a line for" buttons
 	form.addEventListener('click', (e) => {
 		const btn = e.target.closest('[data-show-cat]');
@@ -320,6 +370,7 @@
 		const block = form.querySelector('.pl-block[data-cat="' + btn.dataset.showCat + '"]');
 		if (block) {
 			block.hidden = false;
+			setHidden(btn.dataset.showCat, false);
 			btn.remove();
 			const more = form.querySelector('.pl-more');
 			if (more && !more.querySelector('[data-show-cat]')) more.remove();

@@ -110,6 +110,8 @@ $foldContingency = !$calc['contingency_overridden'] && $d['contingency_override'
 $always = ['modules', 'inverters', 'mlpe', 'racking', 'bos', 'equipment', 'permits', 'interconnection'];
 // Rooftop jobs need a structural analysis, so it shows unless the job is ground or tracker only
 if (!in_array($d['install_type'], ['ground', 'tracker'], true)) { $always[] = 'structural'; }
+// Categories removed from this sheet with the x stay folded until added back
+$hiddenCats = array_values(array_filter((array) json_decode((string) ($d['hidden_cats'] ?? '[]'), true), 'is_string'));
 // One-line summaries for the folded section headers
 $eqCount = [];
 foreach ($calc['lines'] as $cl) {
@@ -333,7 +335,7 @@ $folded = [];
 			</div>
 			<p class="hint">Each line keeps the price it was picked at. Per-watt and per-module quantities fill in on their own. Retail is the line's share of the final price. <?= e($classLabel) ?> job: only <?= e(strtolower($classLabel)) ?> BOS, structural, permit and interconnection items are offered.</p>
 			<?php foreach (Presales::CATEGORIES as $cat => [$catLabel, $unitLabel]): if (in_array($cat, Presales::NOT_LINES, true)) { continue; } $rows = $byCat[$cat] ?? [null]; $items = $catalog[$cat] ?? [];
-				$fold = !isset($byCat[$cat]) && !in_array($cat, $always, true);
+				$fold = !isset($byCat[$cat]) && (!in_array($cat, $always, true) || in_array($cat, $hiddenCats, true));
 				if ($fold) { $folded[$cat] = $catLabel; }
 				$ct = $calc['categories'][$cat] ?? null; ?>
 				<div class="pl-block" data-cat="<?= e($cat) ?>" <?= $fold ? 'hidden' : '' ?>>
@@ -419,6 +421,7 @@ $folded = [];
 					</div>
 				</div>
 			<?php endforeach; ?>
+			<input type="hidden" name="hidden_cats" id="hidden-cats" value="<?= e(implode(',', $hiddenCats)) ?>">
 			<?php if ($folded): ?>
 				<div class="pl-more">
 					<span class="field-label">Add a line for</span>

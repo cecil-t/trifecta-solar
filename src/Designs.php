@@ -300,6 +300,10 @@ final class Designs
 		$f['overnight'] = $f['trip_nights'] * $f['trip_crew'] * $f['lodging_rate'];
 		$f['per_diem'] = ($f['trip_nights'] > 0 ? $f['trip_nights'] + 1 : 0) * $f['trip_crew'] * $f['per_diem_rate'];
 
+		// Categories removed with the x on their only (blank) row; they stay folded until added back
+		$hidden = array_filter(explode(',', (string) ($post['hidden_cats'] ?? '')), static fn ($c) => isset(Presales::CATEGORIES[$c]));
+		$f['hidden_cats'] = json_encode(array_values(array_unique($hidden)));
+
 		$manual = array_values(array_unique(array_map('intval', (array) ($post['contingency_manual'] ?? []))));
 		$f['contingency_manual'] = json_encode($manual);
 		$override = $num($post['contingency_override'] ?? '', 'Contingency override');
