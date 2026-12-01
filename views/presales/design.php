@@ -108,6 +108,8 @@ $foldTrench = !$hasTrench;
 $foldExtras = !array_filter($extras, static fn ($x) => trim((string) ($x['name'] ?? '')) !== '' || (float) ($x['price'] ?? 0) != 0);
 $foldContingency = !$calc['contingency_overridden'] && $d['contingency_override'] === null && !array_filter(array_map('intval', json_decode((string) ($d['contingency_manual'] ?? ''), true) ?: []));
 $always = ['modules', 'inverters', 'mlpe', 'racking', 'bos', 'equipment', 'permits', 'interconnection'];
+// Rooftop jobs need a structural analysis, so it shows unless the job is ground or tracker only
+if (!in_array($d['install_type'], ['ground', 'tracker'], true)) { $always[] = 'structural'; }
 // One-line summaries for the folded section headers
 $eqCount = [];
 foreach ($calc['lines'] as $cl) {

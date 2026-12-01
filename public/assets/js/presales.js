@@ -287,6 +287,19 @@
 	}
 	const filterAll = () => form.querySelectorAll('.pl-block[data-cat="racking"] .pl-select, .pl-block[data-cat="foundation"] .pl-select').forEach(filterOptions);
 	if (installSel) installSel.addEventListener('change', filterAll);
+	// Switching to Rooftop opens Structural analysis if it is still folded
+	if (installSel) {
+		installSel.addEventListener('change', () => {
+			if (installSel.value !== 'roof') return;
+			const block = form.querySelector('.pl-block[data-cat="structural"][hidden]');
+			if (!block) return;
+			block.hidden = false;
+			const btn = form.querySelector('[data-show-cat="structural"]');
+			if (btn) btn.remove();
+			const more = form.querySelector('.pl-more');
+			if (more && !more.querySelector('[data-show-cat]')) more.remove();
+		});
+	}
 	filterAll();
 
 	// ---- Tax exempt: the rate is locked (BOS still uses it) and the note clears
