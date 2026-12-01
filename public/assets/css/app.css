@@ -2256,20 +2256,16 @@ label.radio-line input { width: 1rem; margin: 0 .55rem 0 0; vertical-align: -.1r
 
 /* ---------- material planning report ---------- */
 .table-materials { table-layout: fixed; min-width: 900px; }
-.table-materials td { vertical-align: top; white-space: normal; }
-.table-materials td:nth-child(1), .table-materials td:nth-child(5), .table-materials td:nth-child(6) { overflow-wrap: anywhere; }
-.table-materials th:nth-child(1) { width: 22%; }
-.table-materials th:nth-child(2), .table-materials th:nth-child(3), .table-materials th:nth-child(4) { width: 11%; }
-.table-materials th:nth-child(5) { width: 23%; }
-.table-materials.no-equip th:nth-child(5) { width: auto; }
+.table-materials td { vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+.table-materials .mc-project { width: 22%; }
+.table-materials .mc-equip { width: 25%; }
+.table-materials .mc-status { width: 11%; }
+.table-materials .mc-dates { width: 14%; }
+.table-materials .chip { white-space: normal; }
 .material-equip { list-style: none; margin: 0; padding: 0; }
-.material-equip li { padding: .1rem 0; white-space: normal; }
-.table-material-totals td:first-child { white-space: normal; }
-.table-material-totals tfoot td { font-weight: 600; border-top: 2px solid var(--border); }
+.material-equip li { padding: .1rem 0; }
 @media print {
 	.table-materials { min-width: 0; font-size: .82rem; }
 	.table-materials th, .table-materials td { padding-left: .4rem; padding-right: .4rem; }
-	.material-section { break-inside: auto; }
-	.material-section .phase-title, .table-materials thead { break-after: avoid; }
 	.table-materials tr { break-inside: avoid; }
 }

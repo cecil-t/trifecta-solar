@@ -30,13 +30,11 @@ final class ReportController
 		'production' => ['Production', 'Monitored production against each project\'s estimate, how accurate the estimates are, and production guarantees.'],
 		'opportunities' => ['Opportunities', 'Sales pipeline by salesperson: open, sold and lost quotes, win rate, pricing, overrides, and quotes going cold.'],
 		'rebates' => ['Utility rebates', 'Projects with a utility rebate: where each one stands, its step dates, notes and history.'],
-		'materials' => ['Material planning', 'Panels, inverters or another material on every active project: received, on order and not yet ordered, with equipment and notes. No dollars, made to print for a supplier.'],
+		'materials' => ['Material planning', 'Panels, inverters or another material on every active project: equipment, ordered and received dates, and notes. No dollars, made to print for a supplier.'],
 	];
 
-	/** Sections of the Material planning report, in page order. */
-	public const MATERIAL_SECTIONS = [
-		'received' => 'Received', 'on_order' => 'On order', 'not_ordered' => 'Not yet ordered', 'on_hold' => 'On hold',
-	];
+	/** Material status on the Material planning report. */
+	public const MATERIAL_STATUS = ['received' => 'Received', 'on_order' => 'On order', 'not_ordered' => 'Not yet ordered'];
 
 	/** The reports this user may open (Opportunities is for salespeople and admins). */
 	public static function visibleReports(): array
@@ -494,10 +492,10 @@ final class ReportController
 
 	/**
 	 * Material planning: one Materials step (Panels, Inverters...) on every active project, for
-	 * forecast meetings with a supplier. A completed date means received, a target date without
-	 * one means on order (expected), neither means not yet ordered. On hold projects come last.
+	 * forecast meetings with a supplier. One list, on hold projects last. The step's target date
+	 * is shown as Ordered and its completed date as Received; material status follows from them.
 	 * Steps marked Not needed are left out, and so are completed and cancelled projects.
-	 * Panels, inverters and batteries list the project's system equipment with totals by model.
+	 * Panels, inverters and batteries list the project's system equipment.
 	 */
 	public function materials(): void
 	{
@@ -531,20 +529,10 @@ final class ReportController
 				$notNeeded++;
 				continue;
 			}
-			$install = null;
-			foreach ($all as $t) {
-				if ($t['gate'] === 'install_started') {
-					$install = $t;
-					break;
-				}
-			}
-			$material = $step['done_date'] ? 'received' : ($step['target_date'] ? 'on_order' : 'not_ordered');
 			$rows[] = [
-				'p' => $p, 'step' => $step, 'material' => $material,
-				'section' => $p['hold_state'] === 'on_hold' ? 'on_hold' : $material,
-				'contract' => $status['start_date'],
-				'install' => $install ? ($install['done_date'] ?: $install['target_date']) : null,
-				'install_started' => (bool) ($install['done_date'] ?? null),
+				'p' => $p, 'step' => $step,
+				'material' => $step['done_date'] ? 'received' : ($step['target_date'] ? 'on_order' : 'not_ordered'),
+				'phase' => $p['hold_state'] === 'on_hold' ? 'on_hold' : $status['phase'],
 				'equipment' => [],
 			];
 		}
@@ -559,8 +547,7 @@ final class ReportController
 				$rating = $e['rating'] === null ? null : (float) $e['rating'];
 				$desc = trim((string) $e['description']);
 				$byProject[(int) $e['project_id']][] = [
-					'qty' => (int) $e['qty'], 'description' => $desc, 'rating' => $rating,
-					'key' => mb_strtolower($desc) . '|' . ($rating ?? ''),
+					'qty' => (int) $e['qty'],
 					'label' => ($desc !== '' ? $desc : 'Model not entered') . ($rating !== null ? ' (' . self::ratingLabel($kind, $rating) . ')' : ''),
 					'amount' => $rating === null ? 0.0 : (int) $e['qty'] * $rating / ($kind === 'modules' ? 1000 : 1),
 				];
@@ -571,48 +558,17 @@ final class ReportController
 			unset($r);
 		}
 
-		// Group into sections, each in the order that matters to a supplier
-		$sections = array_fill_keys(array_keys(self::MATERIAL_SECTIONS), []);
+		// Active projects by project number, on hold last
+		usort($rows, static fn ($a, $b) => [$a['phase'] === 'on_hold', $a['p']['project_number']] <=> [$b['phase'] === 'on_hold', $b['p']['project_number']]);
+		$counts = array_fill_keys(array_keys(self::MATERIAL_STATUS), 0);
 		foreach ($rows as $r) {
-			$sections[$r['section']][] = $r;
-		}
-		$sorts = [
-			'received' => static fn ($r) => [-strtotime((string) $r['step']['done_date']), $r['p']['project_number']],
-			'on_order' => static fn ($r) => [$r['step']['target_date'], $r['install'] ?? '9999', $r['p']['project_number']],
-			'not_ordered' => static fn ($r) => [$r['install'] ?? '9999', $r['contract'] ?? '9999', $r['p']['project_number']],
-			'on_hold' => static fn ($r) => [$r['contract'] ?? '9999', $r['p']['project_number']],
-		];
-		foreach ($sections as $key => &$list) {
-			usort($list, static fn ($a, $b) => $sorts[$key]($a) <=> $sorts[$key]($b));
-		}
-		unset($list);
-
-		// Totals by model: rows are models, columns are sections
-		$models = [];
-		$missing = array_fill_keys(array_keys(self::MATERIAL_SECTIONS), 0);
-		if ($kind) {
-			foreach ($rows as $r) {
-				if (!$r['equipment']) {
-					$missing[$r['section']]++;
-				}
-				foreach ($r['equipment'] as $e) {
-					$m = &$models[$e['key']];
-					$m ??= ['label' => $e['label'], 'cells' => []];
-					$c = &$m['cells'][$r['section']];
-					$c ??= ['qty' => 0, 'amount' => 0.0];
-					$c['qty'] += $e['qty'];
-					$c['amount'] += $e['amount'];
-					unset($m, $c);
-				}
-			}
-			uasort($models, static fn ($a, $b) => strnatcasecmp($a['label'], $b['label']));
+			$counts[$r['material']]++;
 		}
 
 		View::render('reports/materials', [
 			'title' => 'Material planning: ' . $type, 'report' => 'materials',
 			'types' => $types, 'type' => $type, 'kind' => $kind, 'unit' => $unit,
-			'sections' => $sections, 'models' => $models, 'missing' => $missing,
-			'not_needed' => $notNeeded, 'today' => date('Y-m-d'),
+			'rows' => $rows, 'counts' => $counts, 'not_needed' => $notNeeded, 'today' => date('Y-m-d'),
 		]);
 	}
 
