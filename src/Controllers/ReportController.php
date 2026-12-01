@@ -30,7 +30,7 @@ final class ReportController
 		'production' => ['Production', 'Monitored production against each project\'s estimate, how accurate the estimates are, and production guarantees.'],
 		'opportunities' => ['Opportunities', 'Sales pipeline by salesperson: open, sold and lost quotes, win rate, pricing, overrides, and quotes going cold.'],
 		'rebates' => ['Utility rebates', 'Projects with a utility rebate: where each one stands, its step dates, notes and history.'],
-		'materials' => ['Material planning', 'Panels, inverters or another material on every active project: equipment, ordered and received dates, and notes. No dollars, made to print for a supplier.'],
+		'materials' => ['Material planning', 'Panels, inverters or another material on every active project: equipment, ordered, ETA and received dates, and notes. No dollars, made to print for a supplier.'],
 	];
 
 	/** Material status on the Material planning report. */
@@ -492,9 +492,10 @@ final class ReportController
 
 	/**
 	 * Material planning: one Materials step (Panels, Inverters...) on every active project, for
-	 * forecast meetings with a supplier. One list, on hold projects last. The step's target date
-	 * is shown as Ordered and its completed date as Received; material status follows from them.
-	 * Steps marked Not needed are left out, and so are completed and cancelled projects.
+	 * forecast meetings with a supplier. One list: Pre-Install, then Installation, then on hold.
+	 * Closeout, completed and cancelled projects are left out (materials are long settled), and so
+	 * are steps marked Not needed. Received = the step's completed date, On order = its ordered
+	 * date, otherwise not yet ordered; the target date shows as the ETA.
 	 * Panels, inverters and batteries list the project's system equipment.
 	 */
 	public function materials(): void
@@ -518,7 +519,7 @@ final class ReportController
 			$id = (int) $p['id'];
 			$all = $tasks[$id] ?? [];
 			$status = Tasks::status($p, $all);
-			if (!in_array($status['phase'], ['pre_install', 'installation', 'closeout'], true)) {
+			if (!in_array($status['phase'], ['pre_install', 'installation'], true)) {
 				continue;
 			}
 			$step = self::materialStep($all, $type);
@@ -531,7 +532,7 @@ final class ReportController
 			}
 			$rows[] = [
 				'p' => $p, 'step' => $step,
-				'material' => $step['done_date'] ? 'received' : ($step['target_date'] ? 'on_order' : 'not_ordered'),
+				'material' => $step['done_date'] ? 'received' : ($step['ordered_date'] ? 'on_order' : 'not_ordered'),
 				'phase' => $p['hold_state'] === 'on_hold' ? 'on_hold' : $status['phase'],
 				'equipment' => [],
 			];
@@ -558,8 +559,9 @@ final class ReportController
 			unset($r);
 		}
 
-		// Active projects by project number, on hold last
-		usort($rows, static fn ($a, $b) => [$a['phase'] === 'on_hold', $a['p']['project_number']] <=> [$b['phase'] === 'on_hold', $b['p']['project_number']]);
+		// Pre-Install, then Installation, then on hold; by project number within each
+		$order = ['pre_install' => 0, 'installation' => 1, 'on_hold' => 2];
+		usort($rows, static fn ($a, $b) => [$order[$a['phase']], $a['p']['project_number']] <=> [$order[$b['phase']], $b['p']['project_number']]);
 		$counts = array_fill_keys(array_keys(self::MATERIAL_STATUS), 0);
 		foreach ($rows as $r) {
 			$counts[$r['material']]++;

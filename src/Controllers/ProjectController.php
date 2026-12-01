@@ -762,7 +762,7 @@ final class ProjectController
 		$t = Db::one('SELECT * FROM project_tasks WHERE id = ? AND project_id = ?', [$taskId, $id]);
 		$field = (string) ($_POST['field'] ?? '');
 		$raw = $_POST['value'] ?? '';
-		if (!$t || !in_array($field, ['needed', 'target_date', 'done_date', 'reference', 'owner_id', 'note', 'name'], true)) {
+		if (!$t || !in_array($field, ['needed', 'target_date', 'done_date', 'ordered_date', 'reference', 'owner_id', 'note', 'name'], true)) {
 			http_response_code(400);
 			echo json_encode(['ok' => false, 'error' => 'Invalid request']);
 			return;
@@ -770,11 +770,11 @@ final class ProjectController
 
 		$value = match ($field) {
 			'needed' => match ((string) $raw) { '1' => 1, '0' => 0, default => null },
-			'target_date', 'done_date' => Projects::parseDate((string) $raw),
+			'target_date', 'done_date', 'ordered_date' => Projects::parseDate((string) $raw),
 			'owner_id' => ((int) $raw) ?: null,
 			default => ($v = trim((string) $raw)) === '' ? null : $v,
 		};
-		if (in_array($field, ['target_date', 'done_date'], true) && trim((string) $raw) !== '' && $value === null) {
+		if (in_array($field, ['target_date', 'done_date', 'ordered_date'], true) && trim((string) $raw) !== '' && $value === null) {
 			http_response_code(422);
 			echo json_encode(['ok' => false, 'error' => 'Use a date like 10/03/2026']);
 			return;
@@ -792,11 +792,12 @@ final class ProjectController
 		Db::update('project_tasks', $taskId, $update);
 
 		$label = $this->taskLabel($t);
-		$fieldLabels = ['needed' => 'needed', 'target_date' => 'target date', 'done_date' => 'done date',
+		$fieldLabels = ['needed' => 'needed', 'target_date' => 'target date', 'done_date' => 'done date', 'ordered_date' => 'ordered date',
 			'reference' => $t['ref_label'] ?: 'reference', 'owner_id' => 'owner', 'note' => 'note', 'name' => 'name'];
 		Activity::changes('project', $id, [$field => $t[$field]], [$field => $value], [$field => $label . ': ' . $fieldLabels[$field]], [
 			'needed' => static fn ($v) => $v === null ? '' : ((int) $v ? 'Yes' : 'No'),
 			'target_date' => static fn ($v) => fmt_date($v), 'done_date' => static fn ($v) => fmt_date($v),
+			'ordered_date' => static fn ($v) => fmt_date($v),
 			'owner_id' => static fn ($v) => (string) Db::value('SELECT name FROM users WHERE id = ?', [$v]),
 		]);
 		Db::update('projects', $id, ['updated_at' => now_utc()]);
@@ -821,7 +822,7 @@ final class ProjectController
 			'notices' => CustomerNotices::forClient($notices),
 			'overdue' => \App\Overdue::forClient(\App\Overdue::forProject($p, $status['phase'], $rows)),
 			'value' => $value,
-			'display' => in_array($field, ['target_date', 'done_date'], true) ? fmt_date($value) : $value,
+			'display' => in_array($field, ['target_date', 'done_date', 'ordered_date'], true) ? fmt_date($value) : $value,
 			'note_meta' => $field === 'note' && $value !== null ? 'edited by ' . Auth::user()['name'] . ' just now' : null,
 			'resolved' => $resolved,
 			'phase' => $status['phase'],

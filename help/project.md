@@ -14,6 +14,7 @@ Grouped by phase: Pre-Install, Installation, Closeout and Payments. Every field 
 - **Completed:** the date it happened. The check mark fills in today; the x clears it.
 - **Target:** a planned date. Light blue when set, cream once it passes, red 30+ days past.
 - **Ref #** (permit, work order and similar), **Asgn** (owner; feeds their My open items) and **Note**.
+- **Materials** steps have an **Ordered** date in the Ref # column. There, Completed means received and Target is free for an ETA or delivery date. The Material planning report reads all three.
 - The **...** menu: Not needed, Rename, Duplicate, Add sub-task, Remove.
 - Badges: **clock** starts the day count, **prereq** counts toward Clear to install, **phase** moves the project to its next phase.
 - A check mark beside a phase's name means every step in it is resolved.

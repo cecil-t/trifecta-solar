@@ -39,7 +39,7 @@ $summary = count($rows) . ' project' . (count($rows) === 1 ? '' : 's') . ': '
 	</label>
 	<button class="btn btn-primary btn-small">Show</button>
 </form>
-<p class="hint no-print">From the <?= e($type) ?> step under Materials on each active project, by project number with on hold projects last. Ordered is the step's Target date and Received its Completed date. Completed and cancelled projects are left out<?= $not_needed ? ', and so are ' . (int) $not_needed . ' with this step marked Not needed' : '' ?>.</p>
+<p class="hint no-print">From the <?= e($type) ?> step under Materials on each project in Pre-Install or Installation, then on hold projects. Ordered is the step's Ordered date, ETA its Target date and Received its Completed date. Closeout, completed and cancelled projects are left out<?= $not_needed ? ', and so are ' . (int) $not_needed . ' project' . ($not_needed === 1 ? '' : 's') . ' with this step marked Not needed' : '' ?>.</p>
 
 <section class="card card-flush report-card-body">
 	<div class="table-wrap">
@@ -70,7 +70,8 @@ $summary = count($rows) . ' project' . (count($rows) === 1 ? '' : 's') . ': '
 					<?php endif; ?>
 					<td><?= e($phases[$r['phase']] ?? $r['phase']) ?></td>
 					<td>
-						<?php if ($s['target_date']): ?><div><span class="muted small">Ordered</span> <?= e(fmt_date($s['target_date'])) ?></div><?php endif; ?>
+						<?php if ($s['ordered_date']): ?><div><span class="muted small">Ordered</span> <?= e(fmt_date($s['ordered_date'])) ?></div><?php endif; ?>
+						<?php if ($s['target_date'] && !$s['done_date']): ?><div><span class="muted small">ETA</span> <?= e(fmt_date($s['target_date'])) ?></div><?php endif; ?>
 						<?php if ($s['done_date']): ?><div><span class="muted small">Received</span> <?= e(fmt_date($s['done_date'])) ?></div><?php endif; ?>
 					</td>
 					<td><span class="chip <?= $chips[$r['material']] ?>"><?= e($materialLabels[$r['material']]) ?></span></td>

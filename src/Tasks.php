@@ -122,6 +122,12 @@ final class Tasks
 		return $id;
 	}
 
+	/** Top-level tasks whose steps carry an Ordered date (Materials, or a duplicate like "Materials #2"). */
+	public static function tracksOrders(string $taskName): bool
+	{
+		return (bool) preg_match('/^Materials( #\d+)?$/', $taskName);
+	}
+
 	/** Duplicate a top-level task with blank dates/references (e.g. a second utility upgrade). */
 	public static function duplicate(int $taskId): ?int
 	{

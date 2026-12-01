@@ -372,7 +372,7 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 					<span><?= e($phaseLabel) ?><span class="thead-check" title="Every step resolved" <?= $tasks && $done === count($tasks) ? '' : 'hidden' ?>>&#10003;</span></span><span>Needed</span><span>Completed</span><span class="th-target">Target</span><span>Ref #</span><span title="Assigned to">Asgn</span><span>Note</span><span></span>
 				</div>
 				<?php foreach ($tasks as $t): $hasSubs = (bool) $t['subs']; ?>
-					<div class="task" id="task-<?= (int) $t['id'] ?>">
+					<div class="task<?= $hasSubs && Tasks::tracksOrders($t['name']) ? ' task-orders' : '' ?>" id="task-<?= (int) $t['id'] ?>">
 						<div class="trow trow-task <?= $t['resolved'] ? 'is-resolved' : '' ?> <?= (string) $t['needed'] === '0' ? 'is-na' : '' ?>" data-id="<?= (int) $t['id'] ?>">
 							<span class="tname"><span class="dot"></span><?= e($t['name']) ?><?= $notifyMark($t) ?> <?= $gateBadge($t['gate']) ?></span>
 							<?php if ($isQuestion($t)): ?>
@@ -392,6 +392,7 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 							<?php endif; ?>
 							<?php if ($t['ref_label']): ?>
 								<input type="text" data-field="reference" value="<?= e($t['reference']) ?>" placeholder="<?= e($t['ref_label']) ?>" aria-label="<?= e($t['ref_label']) ?>">
+							<?php elseif ($hasSubs && Tasks::tracksOrders($t['name'])): ?><span class="col-label">Ordered</span>
 							<?php else: ?><span></span><?php endif; ?>
 							<label class="dwrap dw-owner"><span class="mlabel">Assigned to</span><select data-field="owner_id" aria-label="Assigned to"><?= $ownerOpts($t['owner_id']) ?></select></label>
 							<input type="text" data-field="note" value="<?= e($t['note']) ?>" placeholder="Note" aria-label="Note" title="<?= $t['note_updated_at'] ? 'Edited ' . e(fmt_dt($t['note_updated_at'])) : '' ?>">
@@ -418,7 +419,9 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 								<span class="needed-cell" data-needed="<?= e((string) $s['needed']) ?>"><?= (string) $s['needed'] === '0' ? $naChip : '' ?></span>
 								<div class="dwrap dw-done"><span class="mlabel">Completed</span><span class="date-wrap"><input type="date" data-field="done_date" value="<?= e($s['done_date']) ?>" aria-label="Completed date"><button type="button" class="today-btn" data-set-today title="Completed today" aria-label="Mark completed today">&#10003;</button><button type="button" class="clear-date-btn" data-clear-date title="Clear this date" aria-label="Clear completed date">&times;</button></span></div>
 								<label class="dwrap dw-target"><span class="mlabel">Target</span><input type="date" data-field="target_date" value="<?= e($s['target_date']) ?>" aria-label="Target date" class="<?= (string) $t['needed'] === '0' ? ($s['target_date'] ? 'has-target' : '') : $overdue($s) ?>"></label>
-								<span></span>
+								<?php if (Tasks::tracksOrders($t['name'])): ?>
+									<label class="dwrap dw-ordered"><span class="mlabel">Ordered</span><input type="date" data-field="ordered_date" value="<?= e($s['ordered_date']) ?>" aria-label="Ordered date"></label>
+								<?php else: ?><span></span><?php endif; ?>
 								<label class="dwrap dw-owner"><span class="mlabel">Assigned to</span><select data-field="owner_id" aria-label="Assigned to"><?= $ownerOpts($s['owner_id']) ?></select></label>
 								<input type="text" data-field="note" value="<?= e($s['note']) ?>" placeholder="Note" aria-label="Note" title="<?= $s['note_updated_at'] ? 'Edited ' . e(fmt_dt($s['note_updated_at'])) : '' ?>">
 								<details class="tmenu">
