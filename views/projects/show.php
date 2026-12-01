@@ -241,7 +241,7 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 		</dl>
 		<?php if ($roofs): ?>
 			<details class="roof-details">
-				<summary>Arrays <span class="muted small">(<?= count($roofs) ?><?= $roofPanels ? ', ' . $roofPanels . ' panels' : '' ?><?= $roofArea ? ', ' . e(App\Layout::sqft($roofArea)) : '' ?>)</span></summary>
+				<summary>Arrays (<?= count($roofs) ?>)<span class="muted small"><?= $roofPanels ? ' &middot; ' . number_format($roofPanels) . ' panels' : '' ?><?= $roofArea ? ' &middot; ' . e(App\Layout::sqft($roofArea)) : '' ?></span></summary>
 				<ul class="roof-list">
 					<?php foreach ($roofs as $i => $r): $mount = $r['mount'] ?: 'roof'; ?>
 						<li>
