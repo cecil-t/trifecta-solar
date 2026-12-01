@@ -177,6 +177,7 @@ $r->post('/projects/{id}/warranty', [WarrantyController::class, 'saveProgram']);
 $r->post('/projects/{id}/warranties', [WarrantyController::class, 'add']);
 $r->post('/projects/{id}/warranties/{wid}', [WarrantyController::class, 'update']);
 $r->post('/projects/{id}/warranties/{wid}/delete', [WarrantyController::class, 'delete']);
+$r->post('/projects/{id}/phases', [ProjectController::class, 'savePhases']);
 $r->post('/projects/{id}/tasks', [ProjectController::class, 'addTask']);
 $r->post('/projects/{id}/tasks/from-template', [ProjectController::class, 'addFromTemplate']);
 $r->post('/projects/{id}/tasks/{taskId}', [ProjectController::class, 'updateTask']);

@@ -348,6 +348,8 @@ tr.clickable { cursor: pointer; }
 
 /* task grid */
 .tasks-wrap { display: flex; flex-direction: column; gap: 1rem; }
+.phase-tools { display: flex; justify-content: flex-end; align-items: baseline; gap: .4rem; margin-bottom: -.6rem; }
+.phase-tools .link-btn { font-weight: 600; }
 .phase-title { display: flex; align-items: baseline; gap: .75rem; padding: .9rem 1rem .4rem; }
 .phase-title h2 { margin: 0; flex-shrink: 0; }
 /* A heavier, dark blue section header (service ticket Visits) */
@@ -1013,6 +1015,7 @@ tr.row-flash, li.row-flash { animation: row-flash 2.5s ease-out; }
 	.phase-caret { color: #fff; }
 	.phase-block.is-collapsed .phase-title { border-radius: var(--radius); padding-bottom: .6rem; }
 	.tasks-wrap { gap: .6rem; }
+	.phase-tools { margin-bottom: -.2rem; }
 }
 
 /* phone numbers never break mid-number; the whole number moves to the next line */

@@ -237,44 +237,60 @@
 
 	document.querySelectorAll('.trow[data-id]').forEach(markOverdue);
 
-	// Collapsible phases. Phones start with only the current phase open; desktop starts with
-	// every phase open. Either way a phase whose steps were all resolved when the page loaded
-	// starts closed. Click a phase bar to open or close it; choices are remembered for this
-	// project during the browser session (separately for phone and desktop widths) and win over
-	// those defaults, and a #task-123 link always opens its phase.
+	// Collapsible phases. Until someone opens or closes a phase on this project, phones start with
+	// only the current phase open and desktop with every phase open; either way a phase whose
+	// steps were all resolved when the page loaded starts closed. Once they click a phase bar (or
+	// Expand all / Collapse all) the open phases are saved to their account for this project and
+	// win over the defaults on every browser and device they sign in on. A #task-123 link always
+	// opens its phase without changing what is saved.
+	const tasksWrap = document.getElementById('tasks');
 	const phone = window.matchMedia('(max-width: 760px)');
-	const current = 'phase-' + (document.getElementById('tasks')?.dataset.currentPhase || '');
-	const complete = [...document.querySelectorAll('.phase-block')]
+	const blocks = [...document.querySelectorAll('.phase-block')];
+	const current = 'phase-' + (tasksWrap?.dataset.currentPhase || '');
+	const complete = blocks
 		.filter((b) => { const c = b.querySelector('.phase-check'); return c && !c.hidden; })
 		.map((b) => b.id);
-	const desktopOpen = [...document.querySelectorAll('.phase-block')].map((b) => b.id)
-		.filter((id) => !complete.includes(id));
+	const desktopOpen = blocks.map((b) => b.id).filter((id) => !complete.includes(id));
 	// On phones, the current phase, or the next unfinished one when it is already complete
 	// (e.g. Pre-Install fully resolved while waiting for the install to start).
-	const order = [...document.querySelectorAll('.phase-block')].map((b) => b.id);
+	const order = blocks.map((b) => b.id);
 	const phoneFirst = order.slice(Math.max(0, order.indexOf(current))).find((id) => !complete.includes(id)) || current;
-	const key = () => 'open-phases-' + projectId + (phone.matches ? '-m' : '-d');
-	const readOpen = () => {
-		try {
-			const saved = sessionStorage.getItem(key());
-			if (saved !== null) return JSON.parse(saved);
-		} catch (e) { /* storage blocked */ }
-		return phone.matches ? [phoneFirst] : desktopOpen;
-	};
-	const writeOpen = (ids) => { try { sessionStorage.setItem(key(), JSON.stringify(ids)); } catch (e) { /* private mode */ } };
+	// The saved choice from the server: phase keys, possibly none; absent when nothing is saved yet.
+	let saved = tasksWrap && tasksWrap.dataset.openPhases !== undefined
+		? tasksWrap.dataset.openPhases.split(',').filter(Boolean).map((k) => 'phase-' + k)
+		: null;
+	const readOpen = () => saved || (phone.matches ? [phoneFirst] : desktopOpen);
+	let pending = null;
+	function writeOpen() {
+		saved = blocks.filter((b) => !b.classList.contains('is-collapsed')).map((b) => b.id);
+		// Quick clicks in a row send one save with the final state.
+		clearTimeout(pending);
+		pending = setTimeout(() => {
+			const body = new URLSearchParams({ _csrf: csrf, open: saved.map((id) => id.replace(/^phase-/, '')).join(',') });
+			fetch('/projects/' + projectId + '/phases', {
+				method: 'POST', body, headers: { 'Accept': 'application/json' }, credentials: 'same-origin', keepalive: true,
+			}).catch(() => { /* a missed save only means the old choice comes back next visit */ });
+		}, 400);
+	}
 	function applyPhases() {
 		const open = readOpen();
 		const target = location.hash ? document.querySelector(location.hash) : null;
-		document.querySelectorAll('.phase-block').forEach((block) => {
+		blocks.forEach((block) => {
 			const keepOpen = open.includes(block.id) || (target && block.contains(target));
 			block.classList.toggle('is-collapsed', !keepOpen);
 		});
 	}
 	document.querySelectorAll('[data-phase-toggle]').forEach((title) => {
 		title.addEventListener('click', () => {
-			const block = title.closest('.phase-block');
-			block.classList.toggle('is-collapsed');
-			writeOpen([...document.querySelectorAll('.phase-block:not(.is-collapsed)')].map((b) => b.id));
+			title.closest('.phase-block').classList.toggle('is-collapsed');
+			writeOpen();
+		});
+	});
+	document.querySelectorAll('[data-phases-all]').forEach((btn) => {
+		btn.addEventListener('click', () => {
+			const open = btn.dataset.phasesAll === 'open';
+			blocks.forEach((block) => block.classList.toggle('is-collapsed', !open));
+			writeOpen();
 		});
 	});
 	applyPhases();

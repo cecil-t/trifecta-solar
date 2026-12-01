@@ -659,7 +659,32 @@ final class ProjectController
 			'noticeHistory' => CustomerNotices::history($id),
 			'noticeRules' => CustomerNotices::rules(),
 			'overdueFlags' => \App\Overdue::forClient(\App\Overdue::forProject($p, $status['phase'], $rows)),
+			'openPhases' => self::openPhases($id),
 		]);
+	}
+
+	/** The phase sections this person last left open on the project, or null to use the page defaults. */
+	private static function openPhases(int $id): ?array
+	{
+		$json = Db::value('SELECT open_phases FROM project_view_prefs WHERE user_id = ? AND project_id = ?', [(int) Auth::id(), $id]);
+		$keys = is_string($json) ? json_decode($json, true) : null;
+		return is_array($keys) ? array_values(array_intersect(array_keys(Tasks::PHASES), $keys)) : null;
+	}
+
+	/**
+	 * Remember which phase sections are open for this person on this project (JSON).
+	 * A viewing choice, not project data, so it stays out of the project log.
+	 */
+	public function savePhases(int $id): void
+	{
+		header('Content-Type: application/json');
+		$this->find($id);
+		$sent = array_filter(explode(',', (string) ($_POST['open'] ?? '')), 'strlen');
+		$open = array_values(array_intersect(array_keys(Tasks::PHASES), $sent));
+		Db::run('INSERT INTO project_view_prefs (user_id, project_id, open_phases, updated_at) VALUES (?, ?, ?, ?)
+			ON CONFLICT (user_id, project_id) DO UPDATE SET open_phases = excluded.open_phases, updated_at = excluded.updated_at',
+			[(int) Auth::id(), $id, json_encode($open), now_utc()]);
+		echo json_encode(['ok' => true]);
 	}
 
 	/** The sold build sheet's site layout on satellite tiles, for the print summary; null without one. */

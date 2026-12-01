@@ -354,7 +354,12 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 </section>
 </div>
 
-<div id="tasks" class="tasks-wrap" data-today="<?= $today ?>" data-current-phase="<?= e($status['phase']) ?>">
+<div id="tasks" class="tasks-wrap" data-today="<?= $today ?>" data-current-phase="<?= e($status['phase']) ?>"<?= $openPhases !== null ? ' data-open-phases="' . e(implode(',', $openPhases)) . '"' : '' ?>>
+	<div class="phase-tools small">
+		<button type="button" class="link-btn" data-phases-all="open">Expand all</button>
+		<span class="muted" aria-hidden="true">/</span>
+		<button type="button" class="link-btn" data-phases-all="close">Collapse all</button>
+	</div>
 	<?php foreach (Tasks::PHASES as $phaseKey => $phaseLabel): $tasks = $tree[$phaseKey]; ?>
 		<?php
 		$done = count(array_filter($tasks, static fn ($t) => $t['resolved']));
