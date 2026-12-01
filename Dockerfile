@@ -35,7 +35,7 @@ RUN apt-get update \
 # run About > Proposal APIs > Test PDF. The same venv carries pillow-heif, so the bill reader
 # (bin/image_prep.py) can turn iPhone HEIC photos into JPEG; WeasyPrint already brings Pillow.
 ARG WEASYPRINT_VERSION=70.0
-ARG PILLOW_HEIF_VERSION=1.8.1
+ARG PILLOW_HEIF_VERSION=1.9.0
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-liberation fonts-dejavu-core \
 	&& rm -rf /var/lib/apt/lists/* \
