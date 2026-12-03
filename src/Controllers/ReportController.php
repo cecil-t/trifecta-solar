@@ -719,7 +719,7 @@ final class ReportController
 			   LEFT JOIN users u ON u.id = a.user_id
 			  WHERE a.entity_type = 'catalog_item' AND a.deleted_at IS NULL
 			    AND a.created_at >= ? AND a.created_at < ?" . $catSql . "
-			    AND ((a.kind = 'change' AND a.field IN ($marks)) OR (a.kind = 'event' AND a.body = 'Added'))
+			    AND ((a.kind = 'change' AND a.field IN ($marks)) OR (a.kind = 'event' AND (a.body = 'Added' OR a.body LIKE 'Added by %')))
 			  ORDER BY a.created_at DESC, a.id DESC",
 			[...array_slice($params, 0, 2), ...array_slice($params, 2), ...self::PRICE_FIELDS]
 		);
