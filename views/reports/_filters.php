@@ -15,6 +15,9 @@ if (!in_array($f['preset'], ['custom', 'all'], true) && !$f['asof']) {
 if ($f['sales_name']) {
 	$summary .= ' · ' . $f['sales_name'];
 }
+if (!empty($f['category'])) {
+	$summary .= ' · ' . (App\Presales::CATEGORIES[$f['category']][0] ?? $f['category']);
+}
 if (!empty($f['class'])) {
 	$summary .= ' · ' . ($f['class'] === 'residential' ? 'Residential' : 'Non-Residential');
 }
@@ -35,7 +38,7 @@ if (!empty($f['class'])) {
 	<?php else: ?>
 		<label class="rf-wide">Date range
 			<select name="preset" id="rf-preset">
-				<?php foreach (ReportController::PRESETS as $k => $l): ?><option value="<?= $k ?>" <?= $f['preset'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?>
+				<?php foreach (ReportController::PRESETS as $k => $l): if (empty($f['short']) && in_array($k, ReportController::SHORT_PRESETS, true)) { continue; } ?><option value="<?= $k ?>" <?= $f['preset'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?>
 			</select>
 		</label>
 		<label>From <input type="date" name="from" value="<?= e($f['from'] === '2000-01-01' ? '' : $f['from']) ?>" id="rf-from"></label>
@@ -46,6 +49,14 @@ if (!empty($f['class'])) {
 			<select name="sales">
 				<option value="">Everyone</option>
 				<?php foreach ($users as $u): ?><option value="<?= (int) $u['id'] ?>" <?= $f['sales'] === (int) $u['id'] ? 'selected' : '' ?>><?= e($u['name']) ?></option><?php endforeach; ?>
+			</select>
+		</label>
+	<?php endif; ?>
+	<?php if (array_key_exists('category', $f)): ?>
+		<label class="rf-wide">Category
+			<select name="category">
+				<option value="">All categories</option>
+				<?php foreach (App\Presales::CATEGORIES as $k => [$l]): ?><option value="<?= e($k) ?>" <?= $f['category'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?>
 			</select>
 		</label>
 	<?php endif; ?>

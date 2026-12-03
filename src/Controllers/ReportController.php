@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Db;
+use App\Presales;
 use App\Projects;
 use App\Service;
 use App\Tasks;
@@ -17,10 +18,13 @@ use App\View;
 final class ReportController
 {
 	public const PRESETS = [
+		'7d' => 'Last 7 days', '30d' => 'Last 30 days', '90d' => 'Last 90 days',
 		'this_quarter' => 'This quarter', 'last_quarter' => 'Last quarter', 'ytd' => 'Year to date',
 		'last_year' => 'Last year', '12m' => 'Rolling 12 months', '24m' => 'Rolling 24 months',
 		'all' => 'All time', 'custom' => 'Custom dates',
 	];
+	/** Presets offered only on reports that look back days rather than quarters (Price changes). */
+	public const SHORT_PRESETS = ['7d', '30d', '90d'];
 	public const REPORTS = [
 		'sales' => ['Sales', 'Projects, contract value and kW by salesperson, quarter and month.'],
 		'projection' => ['Projection', 'Next 12 months at the pace of the last quarter, this year, and rolling 12 and 24 months.'],
@@ -30,6 +34,7 @@ final class ReportController
 		'production' => ['Production', 'Monitored production against each project\'s estimate, how accurate the estimates are, and production guarantees.'],
 		'opportunities' => ['Opportunities', 'Sales pipeline by salesperson: open, sold and lost quotes, win rate, pricing, overrides, and quotes going cold.'],
 		'rebates' => ['Utility rebates', 'Projects with a utility rebate: where each one stands, its step dates, notes and history.'],
+		'prices' => ['Price changes', 'Catalog prices that changed in a date range: old and new price, by how much, who changed it and when, plus items added.'],
 		'materials' => ['Material planning', 'Panels, inverters or another material on every active project: equipment, ordered, ETA and received dates, and notes. No dollars, made to print for a supplier.'],
 	];
 
@@ -681,6 +686,69 @@ final class ReportController
 		$this->render('opportunities', $f, \App\OpportunityReport::build($f['from'], $f['to'], $f['sales'], $f['class']) + ['admin' => $admin]);
 	}
 
+	// ------------------------------------------------------------------ price changes
+
+	/** Catalog fields that carry money, by the label the catalog's change log records them under. */
+	public const PRICE_FIELDS = ['Price', 'Shipping', 'Per-line adder', 'Minimum', 'Extended warranty cost', 'SolarInsure cost'];
+
+	/**
+	 * Catalog price changes, from the change log every catalog edit writes (old and new value,
+	 * who and when). Newest first, with the items added in the same range.
+	 */
+	public function prices(): void
+	{
+		$f = $this->filters('30d', false, false);
+		$f['short'] = true;
+		$cat = (string) ($_GET['category'] ?? '');
+		$f['category'] = isset(Presales::CATEGORIES[$cat]) ? $cat : '';
+		// Dates are local; the log is stored in UTC
+		$tz = new \DateTimeZone(date_default_timezone_get());
+		$utc = static fn (string $ymd) => (new \DateTimeImmutable($ymd . ' 00:00:00', $tz))->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\\TH:i:s\\Z');
+		$params = [$utc($f['from']), $utc(date('Y-m-d', strtotime($f['to'] . ' +1 day')))];
+		$catSql = '';
+		if ($f['category'] !== '') {
+			$catSql = ' AND i.category = ?';
+			$params[] = $f['category'];
+		}
+		$marks = implode(',', array_fill(0, count(self::PRICE_FIELDS), '?'));
+		$log = Db::all(
+			"SELECT a.id, a.kind, a.field, a.old_value, a.new_value, a.body, a.created_at, u.name AS user_name,
+			        i.id AS item_id, i.name AS item_name, i.category, i.qty_rule, i.is_active, i.price, i.shipping, i.price_source
+			   FROM activity_log a
+			   JOIN catalog_items i ON i.id = a.entity_id
+			   LEFT JOIN users u ON u.id = a.user_id
+			  WHERE a.entity_type = 'catalog_item' AND a.deleted_at IS NULL
+			    AND a.created_at >= ? AND a.created_at < ?" . $catSql . "
+			    AND ((a.kind = 'change' AND a.field IN ($marks)) OR (a.kind = 'event' AND a.body = 'Added'))
+			  ORDER BY a.created_at DESC, a.id DESC",
+			[...array_slice($params, 0, 2), ...array_slice($params, 2), ...self::PRICE_FIELDS]
+		);
+		$changes = [];
+		$added = [];
+		foreach ($log as $l) {
+			if ($l['kind'] === 'event') {
+				$added[] = $l;
+				continue;
+			}
+			$old = is_numeric($l['old_value']) ? (float) $l['old_value'] : null;
+			$new = is_numeric($l['new_value']) ? (float) $l['new_value'] : null;
+			$l['old'] = $old;
+			$l['new'] = $new;
+			$l['diff'] = ($new ?? 0.0) - ($old ?? 0.0);
+			$l['pct'] = $old !== null && abs($old) > 0.000001 ? $l['diff'] / $old * 100 : null;
+			$changes[] = $l;
+		}
+		$items = array_unique(array_column($changes, 'item_id'));
+		$tiles = [
+			'changes' => count($changes),
+			'items' => count($items),
+			'up' => count(array_filter($changes, static fn ($c) => $c['diff'] > 0.000001)),
+			'down' => count(array_filter($changes, static fn ($c) => $c['diff'] < -0.000001)),
+			'added' => count($added),
+		];
+		$this->render('prices', $f, ['changes' => $changes, 'added' => $added, 'tiles' => $tiles]);
+	}
+
 	// ------------------------------------------------------------------ shared
 
 	private function render(string $report, array $f, array $data): void
@@ -738,6 +806,7 @@ final class ReportController
 		$qEnd = static fn (int $yy, int $qq) => date('Y-m-t', strtotime(sprintf('%d-%02d-01', $yy, $qq * 3)));
 		[$ly, $lq] = $q === 1 ? [$y - 1, 4] : [$y, $q - 1];
 		return match ($preset) {
+			'7d', '30d', '90d' => [date('Y-m-d', strtotime($today . ' -' . ((int) $preset - 1) . ' days')), $today],
 			'this_quarter' => [$qStart($y, $q), $today],
 			'last_quarter' => [$qStart($ly, $lq), $qEnd($ly, $lq)],
 			'last_year' => [($y - 1) . '-01-01', ($y - 1) . '-12-31'],
