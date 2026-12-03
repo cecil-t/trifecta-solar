@@ -73,7 +73,7 @@ final class ProposalCharts
 	public static function production(array $prod, ?array $use, bool $useEstimated): string
 	{
 		$w = 700;
-		$h = 250;
+		$h = 210;
 		$l = 56;
 		$r = 10;
 		$t = 14;
