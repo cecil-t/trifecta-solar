@@ -18,6 +18,7 @@ final class UnitGuard
 	 */
 	public const FIELDS = [
 		'ptc_cents'      => [1, null, 'is in cents per kWh, e.g. 13.08 (not 0.1308). Leave it blank if it isn\'t known', false],
+		'retail_cents'   => [1, null, 'is in cents per kWh, e.g. 14.07 (not 0.1407). Leave it blank to use the rate from the bill', false],
 		'tax_rate'       => [1, null, 'is a percent, e.g. 6 for 6% (not 0.06)', true],
 		'markup'         => [1, null, 'is a percent, e.g. 33 for 33% (not 0.33)', true],
 		'handoff_share'  => [1, null, 'is a percent, e.g. 10 for 10% (not 0.1)', true],

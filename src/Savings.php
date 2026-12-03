@@ -520,14 +520,30 @@ final class Savings
 		return $rate > 0 ? ['rate' => $rate, 'charge' => $charge, 'total' => (float) $total, 'kwh' => (float) $kwh, 'months' => $months] : null;
 	}
 
+	/** The retail rate typed over the bill's, in $ per kWh, with its reason, or null. */
+	public static function retailOverride(array $o): ?array
+	{
+		$c = $o['retail_rate_cents'] ?? null;
+		return is_numeric($c) && (float) $c > 0 ? ['rate' => (float) $c / 100, 'reason' => (string) ($o['retail_rate_reason'] ?? '')] : null;
+	}
+
 	/**
-	 * The rate the savings use: the one from the bill when entered, else the picked OpenEI rate.
+	 * The rate the savings use: the override when typed, else the one from the bill when entered,
+	 * else the picked OpenEI rate. An override keeps the bill's customer charge (0 when blank).
 	 * facts as rateFacts() gives them; summary has utility, name, energy_min, energy_max ($ per kWh).
 	 *
 	 * @return array{source: string, facts: array, summary: array}|null
 	 */
 	public static function rateSource(array $o): ?array
 	{
+		if ($ov = self::retailOverride($o)) {
+			$charge = is_numeric($o['bill_charge'] ?? null) ? (float) $o['bill_charge'] : 0.0;
+			return ['source' => 'override', 'override' => $ov, 'bill' => self::billRate($o), 'facts' => [
+				'fixed' => array_fill(0, 12, $charge),
+				'months' => array_fill(0, 12, [['share' => 1.0, 'tiers' => [[null, $ov['rate']]]]]),
+				'notes' => [],
+			], 'summary' => ['utility' => null, 'name' => null, 'energy_min' => $ov['rate'], 'energy_max' => $ov['rate']]];
+		}
 		if ($b = self::billRate($o)) {
 			$notes = [];
 			if (($o['customer_type'] ?? 'residential') !== 'residential' || !empty($o['is_agricultural'])) {
@@ -645,6 +661,7 @@ final class Savings
 		] + $a);
 		$r['ptc'] = $ptc;
 		$r['rate_source'] = $source['source'];
+		$r['rate_override_reason'] = $source['override']['reason'] ?? null;
 		$r['degradation'] = $deg;
 		$r['incentive_rows'] = $inc;
 		$r['dep'] = $depInfo;

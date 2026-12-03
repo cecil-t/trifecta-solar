@@ -32,7 +32,8 @@ $termsVersion = $terms['version']['id'] ?? null;
 $rateSrc = Savings::rateSource($o);   // the rate from the bill when entered, else the OpenEI rate
 $facts = $rateSrc['facts'] ?? null;
 $rateSum = $rateSrc['summary'] ?? null;
-$fromBill = ($rateSrc['source'] ?? '') === 'bill';
+$fromBill = in_array($rateSrc['source'] ?? '', ['bill', 'override'], true);
+$rateOverride = $rateSrc['override'] ?? null;
 $trend = json_decode((string) ($o['rate_trend'] ?? ''), true);
 $utility = $o['utility_id'] ? App\Db::value('SELECT name FROM utilities WHERE id = ?', [(int) $o['utility_id']]) : null;
 $star = $hasInc ? '<sup>*</sup>' : '';
@@ -262,7 +263,7 @@ $incNote = $hasInc ? '<p class="footnote"><sup>*</sup> Includes the incentives l
 					<?php $rateName = (string) ($o['utility_tariff'] ?: ($rateSum['name'] ?? '')); ?>
 					<?php if ($rateName !== ''): ?><tr><th>Rate</th><td><?= e($rateName) ?></td></tr><?php endif; ?>
 					<?php if ($facts && (!$fromBill || $facts['fixed'][0] > 0)): ?><tr><th>Customer charge</th><td><?= e($m2($facts['fixed'][0])) ?> a month</td></tr><?php endif; ?>
-					<?php if ($rateSum && $rateSum['energy_min'] !== null): ?><tr><th>Energy price</th><td><?= e(number_format($rateSum['energy_min'] * 100, 2)) ?><?= $rateSum['energy_max'] !== $rateSum['energy_min'] ? ' to ' . e(number_format($rateSum['energy_max'] * 100, 2)) : '' ?> cents per kWh<?= $fromBill ? '<div class="small">From your electric bill, after the customer charge</div>' : '' ?></td></tr><?php endif; ?>
+					<?php if ($rateSum && $rateSum['energy_min'] !== null): ?><tr><th>Energy price</th><td><?= e(number_format($rateSum['energy_min'] * 100, 2)) ?><?= $rateSum['energy_max'] !== $rateSum['energy_min'] ? ' to ' . e(number_format($rateSum['energy_max'] * 100, 2)) : '' ?> cents per kWh<?= $rateOverride ? '<div class="small">Set by Trifecta Solar' . (!empty($rateSrc['bill']) ? ' (your bill works out to ' . e(number_format($rateSrc['bill']['rate'] * 100, 2)) . ' cents)' : '') . ': ' . e($rateOverride['reason']) . '</div>' : ($fromBill ? '<div class="small">From your electric bill, after the customer charge</div>' : '') ?></td></tr><?php endif; ?>
 					<?php if ($r['ptc']['value'] !== null): ?><tr><th>Price to Compare</th><td><?= e(number_format($r['ptc']['value'] * 100, 2)) ?> cents per kWh (true-up credit)</td></tr><?php endif; ?>
 					<?php
 					$hist = [];

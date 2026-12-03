@@ -246,6 +246,11 @@ $isNew = $id === null;
 					</label>
 				</div>
 				<p class="bill-rate-out" aria-live="polite"><?= $billRate ? 'Retail rate: <strong>' . e(number_format($billRate['rate'] * 100, 2)) . ' cents per kWh</strong>' : '' ?></p>
+				<div class="bill-rate-grid">
+					<label>Retail rate override (cents per kWh) <input type="text" name="retail_rate_cents" value="<?= e($dec('retail_rate_cents', 4)) ?>" inputmode="decimal" placeholder="Blank = from the bill"></label>
+					<label class="bill-rate-wide">Reason for the override <input type="text" name="retail_rate_reason" value="<?= e((string) $v('retail_rate_reason')) ?>" maxlength="300" placeholder="Required with an override; shows on the proposal"></label>
+				</div>
+				<p class="hint">An override replaces the rate from the bill (or OpenEI) in the savings; the customer charge above still applies.</p>
 				<label class="ptc-field">Price to Compare (cents per kWh) <input type="text" name="ptc_cents" value="<?= e($dec('ptc_cents', 4)) ?>" inputmode="decimal" placeholder="<?= $ptcFallback['value'] !== null ? e(number_format($ptcFallback['value'] * 100, 2)) : 'Not set' ?>">
 					<small class="hint">Pays for credit left at the May 31 true-up. Blank uses <?= $ptcFallback['value'] !== null ? e(number_format($ptcFallback['value'] * 100, 2)) . ' cents (' . e((string) $ptcFallback['source']) . ')' : 'the picked OpenEI rate or the Rates page value, and neither is set' ?>.</small>
 				</label>

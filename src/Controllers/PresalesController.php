@@ -39,6 +39,7 @@ final class PresalesController
 		'rate_name' => 'Utility rate (OpenEI)',
 		'bill_charge' => 'Customer charge ($ a month)', 'bill_total' => 'Bill total ($)', 'bill_kwh' => 'kWh on the bill',
 		'bill_months' => 'Months on the bill', 'ptc_cents' => 'Price to Compare (cents per kWh)',
+		'retail_rate_cents' => 'Retail rate override (cents per kWh)', 'retail_rate_reason' => 'Reason for the retail rate override',
 	];
 
 	public function index(): void
@@ -513,11 +514,18 @@ final class PresalesController
 		$months = $months >= 1 && $months <= 12 ? $months : 1;
 		$ptc = $num('ptc_cents', 'Price to Compare', 0.01, 100);
 		\App\UnitGuard::check('ptc_cents', $ptc, 'Price to Compare');
+		$retail = $num('retail_rate_cents', 'Retail rate override', 0.01, 200);
+		\App\UnitGuard::check('retail_cents', $retail, 'Retail rate override');
+		$retailReason = trim((string) ($_POST['retail_rate_reason'] ?? ''));
+		if ($retail !== null && $retailReason === '') {
+			throw new \InvalidArgumentException('Retail rate override: type the reason (it shows on the proposal), or clear the override.');
+		}
 		if (($total === null) !== ($kwh === null)) {
 			throw new \InvalidArgumentException('Rate from the bill: enter both the bill total and the kWh on the bill, or neither.');
 		}
 		$out = ['bill_charge' => $charge, 'bill_total' => $total, 'bill_kwh' => $kwh, 'bill_months' => $total === null ? null : $months,
-			'ptc_cents' => $ptc === null ? null : round($ptc, 4)];
+			'ptc_cents' => $ptc === null ? null : round($ptc, 4),
+			'retail_rate_cents' => $retail === null ? null : round($retail, 4), 'retail_rate_reason' => $retail === null ? null : mb_substr($retailReason, 0, 300)];
 		if ($total !== null) {
 			$rate = ($total - ($charge ?? 0) * $months) / $kwh;
 			if ($rate < 0.01 || $rate > 2) {
