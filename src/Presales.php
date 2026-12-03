@@ -97,7 +97,8 @@ final class Presales
 		'stale_days'             => ['90', 'Catalog price goes stale after (days)'],
 		'round_to'               => ['100', 'Round the final price up to the next ($)'],
 		'trifecta_warranty_text' => ['', 'Trifecta labor and workmanship warranty wording'],
-		'solarinsure_text'       => ['', 'SolarInsure wording'],
+		'solarinsure_text'       => ['', 'SolarInsure wording (residential jobs)'],
+		'solarinsure_commercial_text' => ['', 'SolarInsure wording (commercial jobs)'],
 		'solarinsure_adder'      => ['0', 'Trifecta coverage behind SolarInsure ($/W, internal cost)'],
 		'warranty_trip_rate'     => ['225', 'Warranty work: trip charge ($ per trip)'],
 		'warranty_hour_rate'     => ['95', 'Warranty work: hourly rate ($ per man-hour)'],
@@ -306,6 +307,19 @@ final class Presales
 	 * non-profit jobs are all Non-Residential. Decides deposit tiers and which BOS, structural, permit
 	 * and interconnection items a build sheet offers.
 	 */
+	/**
+	 * The SolarInsure line for warranty summaries and the proposal. SolarInsure has separate
+	 * residential and commercial programs; anything not a home counts as commercial to them.
+	 */
+	public static function solarInsureText(bool $residential): string
+	{
+		if ($residential) {
+			return trim(self::setting('solarinsure_text')) ?: 'SolarInsure 30-year parts and labor warranty included.';
+		}
+		return trim(self::setting('solarinsure_commercial_text'))
+			?: 'SolarInsure commercial limited warranty included: 30 years on panels and standard racking, 20 years on inverters, optimizers and batteries, from PTO.';
+	}
+
 	public static function depositClass(?string $customerType, bool $agricultural = false): string
 	{
 		return ($customerType ?? 'residential') === 'residential' && !$agricultural ? 'residential' : 'commercial';

@@ -328,8 +328,11 @@ $rules = $rules ?: [[]];
 			<label class="span-all">Trifecta Solar labor and workmanship
 				<textarea name="settings[trifecta_warranty_text]" rows="2" <?= $dis ?>><?= e($s('trifecta_warranty_text')) ?></textarea>
 			</label>
-			<label class="span-all">SolarInsure (when the build sheet includes it)
+			<label class="span-all">SolarInsure, residential jobs (when the build sheet includes it)
 				<textarea name="settings[solarinsure_text]" rows="2" <?= $dis ?>><?= e($s('solarinsure_text')) ?></textarea>
+			</label>
+			<label class="span-all">SolarInsure, commercial jobs (every job that isn't residential, agricultural included)
+				<textarea name="settings[solarinsure_commercial_text]" rows="2" placeholder="<?= e(Presales::solarInsureText(false)) ?>" <?= $dis ?>><?= e($s('solarinsure_commercial_text')) ?></textarea>
 			</label>
 		</div>
 	</section>

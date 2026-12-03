@@ -46,7 +46,7 @@ $summary = ReportController::WARRANTY_SHOW[$filter['show']] . ($filter['program'
 		<?= $tile($money($work['cost']), 'Warranty cost (est.), last 12 months', $work['parts'] ? $money($work['parts']) . ' of it parts' : '') ?>
 		<?= $tile($perSystemYear !== null ? $money($perSystemYear) : '-', 'Per system under warranty, a year') ?>
 	</div>
-	<p class="hint report-hint">Trifecta's 10 years start when final inspection passes; SolarInsure's 30 years start at installation. Warranty cost is an estimate: trips &times; $<?= e(rtrim(rtrim(number_format($tripRate, 2), '0'), '.')) ?> + man-hours &times; $<?= e(rtrim(rtrim(number_format($hourRate, 2), '0'), '.')) ?> + parts (rates from Sales rates). Cancelled projects are left out.</p>
+	<p class="hint report-hint">Trifecta's 10 years start when final inspection passes. SolarInsure residential: 30 years from installation. SolarInsure commercial (every job that isn't a home): from PTO, 30 years on panels and racking and 20 on inverters, optimizers and batteries. Warranty cost is an estimate: trips &times; $<?= e(rtrim(rtrim(number_format($tripRate, 2), '0'), '.')) ?> + man-hours &times; $<?= e(rtrim(rtrim(number_format($hourRate, 2), '0'), '.')) ?> + parts (rates from Sales rates). Cancelled projects are left out.</p>
 
 	<?php if ($runoff): $max = max($runoff); $n = count($runoff); $w = 720; $h = 170; $top = 22; $bw = min(56, ($w - 20) / $n - 8); $step = ($w - 20) / $n; ?>
 		<h2 class="sub report-sub">Trifecta coverage ending each year (kW DC)</h2>

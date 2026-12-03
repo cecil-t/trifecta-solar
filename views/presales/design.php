@@ -274,7 +274,8 @@ $folded = [];
 				<label class="span-2">Warranty program
 					<select name="warranty_item_id">
 						<option value="">None</option>
-						<?php foreach ($warrantyItems as $w): ?>
+						<?php foreach ($warrantyItems as $w):
+							if ((int) $w['id'] !== (int) $d['warranty_item_id'] && $w['segment'] !== null && $w['segment'] !== $depositClass) { continue; } ?>
 							<option value="<?= (int) $w['id'] ?>" <?= $sel($d['warranty_item_id'], $w['id']) ?>><?= e($w['name']) ?> (<?= e(Presales::perWatt((float) $w['price'])) ?>/W)</option>
 						<?php endforeach; ?>
 					</select>

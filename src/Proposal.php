@@ -142,7 +142,7 @@ final class Proposal
 		$trifectaText = trim(Presales::setting('trifecta_warranty_text')) ?: 'Trifecta Solar labor and workmanship: 10 years.';
 		$warranties[] = ['label' => 'Trifecta Solar', 'text' => $trifectaText];
 		if (!empty($d['warranty_is_solarinsure'])) {
-			$warranties[] = ['label' => 'SolarInsure', 'text' => trim(Presales::setting('solarinsure_text')) ?: 'SolarInsure 30-year parts and labor warranty included.'];
+			$warranties[] = ['label' => 'SolarInsure', 'text' => Presales::solarInsureText(self::residential($o))];
 		}
 
 		// Production guarantee, on the PVWatts estimate
@@ -174,6 +174,22 @@ final class Proposal
 		}
 
 		$fmt = static fn (float $v): string => number_format($v);
+		// System scope for warranty addenda that check a box by what the system has
+		$panels = 0;
+		$batteries = 0;
+		foreach ($calc['lines'] as $l) {
+			$q = (int) round((float) ($l['qty_resolved'] ?? 0));
+			if ($q > 0 && $l['category'] === 'modules') {
+				$panels += $q;
+			} elseif ($q > 0 && $l['category'] === 'batteries') {
+				$batteries += $q;
+			}
+		}
+		$scope = $panels > 0 ? ($batteries > 0 ? 'pv_battery' : 'pv_only') : ($batteries > 0 ? 'battery_only' : '');
+		$box = static fn (bool $on): string => $on ? "\u{2612}" : "\u{2610}";
+		$blank = '________';
+		$siteAddress = trim(implode(', ', array_filter([trim((string) ($o['site_street'] ?? '')), trim((string) ($o['site_city'] ?? '')),
+			trim(trim((string) ($o['site_state'] ?? '')) . ' ' . trim((string) ($o['site_zip'] ?? '')))])));
 		$vars = [
 			'internet' => $internet ? $internet[0] : '',
 			'company' => Presales::setting('company_legal_name') ?: 'Trifecta Solar LLC',
@@ -191,6 +207,13 @@ final class Proposal
 			'guarantee_estimate_kwh' => $guarantee ? $fmt(round($guarantee['estimate'])) : '',
 			'pvwatts_annual' => $prod ? $fmt((float) $prod['pvwatts']['annual_kwh']) : '',
 			'degradation' => rtrim(rtrim(number_format((float) $deg, 2), '0'), '.'),
+			'site_address' => $siteAddress,
+			'battery_count' => (string) $batteries,
+			'mark_pv_battery' => $box($scope === 'pv_battery'),
+			'mark_pv_only' => $box($scope === 'pv_only'),
+			'mark_battery_only' => $box($scope === 'battery_only'),
+			'batteries_pv_battery' => $scope === 'pv_battery' ? (string) $batteries : $blank,
+			'batteries_battery_only' => $scope === 'battery_only' ? (string) $batteries : $blank,
 		];
 		$terms = ProposalTerms::forProposal(ProposalTerms::facts($o, $d, $calc), $vars);
 		if (!$terms['version']) {

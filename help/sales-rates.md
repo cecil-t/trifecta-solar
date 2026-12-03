@@ -11,5 +11,5 @@ New build sheets copy these in when they're created. A saved build sheet keeps i
 - **Commission:** the commission and self-generated tiers (tax-bracket style), referral bonus and handoff share.
 - **Contingency:** the rules, cap and minimum.
 - **Deposits and Payment schedules:** deposit by job class and size, and the payment splits after it.
-- **Warranty wording:** Trifecta and SolarInsure text for every warranty summary.
+- **Warranty wording:** Trifecta text and SolarInsure text (residential and commercial) for every warranty summary and proposal.
 - **History:** every change, with who and when.

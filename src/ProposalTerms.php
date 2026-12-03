@@ -30,6 +30,8 @@ final class ProposalTerms
 		'battery'        => 'With a battery',
 		'residential'    => 'Residential only',
 		'nonresidential' => 'Commercial, nonprofit, government or agricultural only',
+		'solarinsure_residential' => 'SolarInsure, residential',
+		'solarinsure_commercial'  => 'SolarInsure, commercial',
 	];
 
 	public const PLACEHOLDERS = [
@@ -49,6 +51,13 @@ final class ProposalTerms
 		'pvwatts_annual'        => 'PVWatts year-one kWh',
 		'degradation'           => 'Module degradation, % a year',
 		'internet'              => 'Internet for monitoring, like Customer provided Wi-Fi',
+		'site_address'          => 'Installation address (the opportunity\'s site)',
+		'battery_count'         => 'Number of batteries',
+		'mark_pv_battery'       => 'A checked box when the system has panels and batteries, else an empty box',
+		'mark_pv_only'          => 'A checked box when the system has panels and no batteries',
+		'mark_battery_only'     => 'A checked box when the system has batteries and no panels (a battery retrofit)',
+		'batteries_pv_battery'  => 'Number of batteries when the system has panels and batteries, else a blank line',
+		'batteries_battery_only' => 'Number of batteries when the system has batteries and no panels, else a blank line',
 	];
 
 	public static function current(): ?array
@@ -132,14 +141,18 @@ final class ProposalTerms
 			$battery = $battery || (($l['category'] ?? '') === 'batteries' && ($l['qty_resolved'] ?? 0) > 0);
 		}
 		$residential = ($o['customer_type'] ?? 'residential') === 'residential' && empty($o['is_agricultural']);
+		$solarInsure = !empty($d['warranty_is_solarinsure']);
 		return [
 			'always' => true,
-			'inhouse' => empty($d['warranty_is_solarinsure']),
-			'solarinsure' => !empty($d['warranty_is_solarinsure']),
+			'inhouse' => !$solarInsure,
+			'solarinsure' => $solarInsure,
 			'guarantee' => !empty($d['guarantee_on']),
 			'battery' => $battery,
 			'residential' => $residential,
 			'nonresidential' => !$residential,
+			// SolarInsure sorts every job that isn't a home (agricultural included) as commercial
+			'solarinsure_residential' => $solarInsure && $residential,
+			'solarinsure_commercial' => $solarInsure && !$residential,
 		];
 	}
 

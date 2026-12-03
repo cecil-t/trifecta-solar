@@ -9,7 +9,7 @@ One priced design for an opportunity: equipment, labor and costs in, retail pric
 
 ## The sections
 
-- **Setup:** name, install type (limits racking and foundations to ones that fit), warranty program, internet, tax exempt, markup and commission.
+- **Setup:** name, install type (limits racking and foundations to ones that fit), warranty program (only the programs offered for this kind of job: SolarInsure has separate residential and commercial programs), internet, tax exempt, markup and commission.
 - **Line items:** catalog items by category. Per-watt and per-module quantities fill in on their own. The pencil overrides a price; it needs a reason and is logged.
 - **Arrays:** tilt, azimuth, panels and shading. Once the site layout has panels it is the master: arrays and module counts come from the drawing and are read-only here.
 - **Production estimate:** Save and run production runs SAM and PVWatts (about 10 seconds). It lists what is still missing, and shows Out of date when the sheet changes.

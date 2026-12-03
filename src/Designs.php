@@ -752,7 +752,8 @@ final class Designs
 		$calc = Pricing::calculate($d, array_merge($lines, $tr['lines']), $arrays, $rules, $round);
 		$calc['trench'] = $tr;
 		$calc['trench_rows'] = $trench;
-		$calc['warranty_summary'] = Pricing::warrantySummary($d, $calc['lines'], Presales::setting('trifecta_warranty_text'), Presales::setting('solarinsure_text'));
+		$calc['warranty_summary'] = Pricing::warrantySummary($d, $calc['lines'], Presales::setting('trifecta_warranty_text'),
+			Presales::solarInsureText(($d['deposit_class'] ?? 'residential') === 'residential'));
 		$calc['checks'] = self::checks($d, $calc, $arrays);
 		return $calc;
 	}
@@ -796,6 +797,16 @@ final class Designs
 			}
 		}
 		$out = [];
+		// A warranty program offered only to the other kind of job (SolarInsure's residential and
+		// commercial programs differ in price and coverage)
+		if (!empty($d['warranty_item_id'])) {
+			$w = Db::one('SELECT name, segment FROM catalog_items WHERE id = ?', [(int) $d['warranty_item_id']]);
+			$class = $d['deposit_class'] ?? 'residential';
+			if ($w && $w['segment'] !== null && $w['segment'] !== $class) {
+				$out[] = 'The warranty program ' . $w['name'] . ' is for ' . Presales::CLASS_LABELS[$w['segment']] . ' jobs, and this opportunity is '
+					. Presales::CLASS_LABELS[$class] . '. Pick the matching program.';
+			}
+		}
 		if ($needs && !$hasMlpe) {
 			$out[] = implode(', ', array_unique($needs)) . ' needs an optimizer on every module. Add one under Optimizers, micros and rapid shutdown.';
 		}
