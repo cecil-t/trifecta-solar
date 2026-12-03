@@ -24,11 +24,14 @@ final class WarrantyController
 			flash('error', 'Use a date like ' . date('m/d/Y') . ' for the warranty start.');
 			redirect('/projects/' . $id . '#warranties');
 		}
-		$after = ['warranty_program' => $program, 'warranty_start' => $start];
+		$plan = (string) ($_POST['solarinsure_plan'] ?? '');
+		$plan = $plan !== '' && isset(Warranties::SOLARINSURE_PLANS[$plan]) ? $plan : null;
+		$after = ['warranty_program' => $program, 'warranty_start' => $start, 'solarinsure_plan' => $plan];
 		$n = Activity::changes('project', $id, $p, $after,
-			['warranty_program' => 'Warranty program', 'warranty_start' => 'Warranty start'],
+			['warranty_program' => 'Warranty program', 'warranty_start' => 'Warranty start', 'solarinsure_plan' => 'SolarInsure plan'],
 			['warranty_program' => static fn ($v) => $v === null || $v === '' ? 'From the SolarInsure question' : (Warranties::PROGRAMS[$v] ?? $v),
-				'warranty_start' => static fn ($v) => $v ? fmt_date($v) : 'From the steps']);
+				'warranty_start' => static fn ($v) => $v ? fmt_date($v) : 'From the steps',
+				'solarinsure_plan' => static fn ($v) => Warranties::SOLARINSURE_PLANS[(string) $v] ?? $v]);
 		if ($n) {
 			Db::update('projects', $id, $after + ['updated_at' => now_utc()]);
 			flash('success', 'Warranty saved.');

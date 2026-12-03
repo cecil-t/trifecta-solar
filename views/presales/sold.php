@@ -121,7 +121,7 @@ $notSet = '<span class="muted">Not set</span>';
 			<dt>Install</dt><dd><?= e(Projects::INSTALL_TYPES[$pr['install_type']] ?? '') ?><?= $pr['racking'] ? ' &middot; ' . e($pr['racking']) : '' ?></dd>
 			<dt>Internet</dt><dd><?= isset(Projects::INVERTER_INTERNET[$pr['inverter_internet'] ?? '']) ? e(Projects::INVERTER_INTERNET[$pr['inverter_internet']]) : $notSet ?></dd>
 			<dt>Est. annual</dt><dd><?= $pr['est_annual_kwh'] ? e(number_format($pr['est_annual_kwh'])) . ' kWh <span class="muted small">(' . e(Production::MODELS[$plan['model']] ?? '') . ($plan['monthly'] ? ', with its 12 months' : '') . ')</span>' : $notSet ?></dd>
-			<dt>Warranty</dt><dd><?= e(Warranties::PROGRAMS[$pr['warranty_program']]) ?></dd>
+			<dt>Warranty</dt><dd><?= e(Warranties::PROGRAMS[$pr['warranty_program']]) ?><?= $pr['solarinsure_plan'] ? ' <span class="muted small">' . e(Warranties::SOLARINSURE_PLANS[$pr['solarinsure_plan']]) . '</span>' : '' ?></dd>
 			<dt>Drive folder</dt><dd><?= $pr['drive_url'] ? 'Yes' : $notSet ?></dd>
 			<dt>Commission</dt><dd>Record set up: <?= e(Presales::money($plan['commission'])) ?> to pay<?php if (abs($plan['commission'] - $calc['to_salesperson']) > 1): ?><div class="small text-orange">The build sheet shows <?= e(Presales::money($calc['to_salesperson'])) ?><?= empty($d['commission_plan']) ? ': it was priced before commission plans, so the record uses today\'s plan' : '' ?>. Check it on the commission page.</div><?php endif; ?></dd>
 		</dl>

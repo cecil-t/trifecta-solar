@@ -73,6 +73,11 @@ $fields = static function (?array $w) use ($years): string {
 				<?php foreach (Warranties::PROGRAMS as $k => $label): ?><option value="<?= $k ?>" <?= ($p['warranty_program'] ?? '') === $k ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
 			</select>
 		</label>
+		<label class="warranty-program">SolarInsure plan
+			<select name="solarinsure_plan">
+				<?php foreach (Warranties::SOLARINSURE_PLANS as $k => $label): ?><option value="<?= e($k) ?>" <?= (string) ($p['solarinsure_plan'] ?? '') === $k ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
+			</select>
+		</label>
 		<label>Program start date <input type="date" name="warranty_start" value="<?= e((string) $p['warranty_start']) ?>" title="Leave blank to use the step dates"></label>
 		<button class="btn btn-secondary btn-small">Save program</button>
 	</form>

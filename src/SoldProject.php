@@ -223,6 +223,7 @@ final class SoldProject
 			'service_address' => $o['service_address'] ?: null,
 			'annual_usage_kwh' => $o['annual_usage_kwh'] !== null && $o['annual_usage_kwh'] !== '' ? (int) $o['annual_usage_kwh'] : null,
 			'warranty_program' => $solarInsure ? 'solarinsure' : 'trifecta',
+			'solarinsure_plan' => $solarInsure ? (Proposal::residential($o) ? 'residential' : 'commercial') : null,
 			'notes' => trim((string) $d['notes']) !== '' ? trim((string) $d['notes']) : null,
 			'design_id' => (int) $d['id'],
 		];
@@ -302,7 +303,7 @@ final class SoldProject
 				'site_street' => 'street', 'site_city' => 'city', 'site_zip' => 'ZIP', 'utility_id' => 'utility', 'municipality_id' => 'municipality',
 				'drive_url' => 'Drive folder', 'inverter_internet' => 'internet', 'quote_number' => 'proposal number', 'bill_name' => 'name on bill',
 				'utility_account' => 'utility account', 'utility_meter' => 'meter', 'utility_tariff' => 'utility rate', 'service_address' => 'service address',
-				'annual_usage_kwh' => 'yearly use', 'notes' => 'notes', 'design_id' => null];
+				'annual_usage_kwh' => 'yearly use', 'solarinsure_plan' => 'SolarInsure plan', 'notes' => 'notes', 'design_id' => null];
 			foreach ($names as $k => $label) {
 				if (($p[$k] === null || $p[$k] === '') && $plan['project'][$k] !== null && $plan['project'][$k] !== '') {
 					$fill[$k] = $plan['project'][$k];

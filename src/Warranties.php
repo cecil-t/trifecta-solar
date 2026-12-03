@@ -10,9 +10,10 @@ namespace App;
  * - Trifecta labor and workmanship, 10 years from passing final inspection, when the project's
  *   program is Trifecta or SolarInsure (Trifecta's warranty stands behind SolarInsure for what
  *   SolarInsure doesn't cover: wiring and balance of system).
- * - SolarInsure, when the program is SolarInsure. Residential: 30 years from installation.
- *   Commercial (any job that isn't a home, agricultural included): two lines from PTO, 30 years
- *   on panels and standard racking and 20 years on inverters, optimizers and batteries.
+ * - SolarInsure, when the program is SolarInsure. The project's Solar Insure plan decides the
+ *   terms: the single program from before Solar Insure's split, or its residential program, is
+ *   30 years from installation; its commercial program is two lines from PTO, 30 years on panels
+ *   and standard racking and 20 years on inverters, optimizers and batteries.
  * - SolarEdge extended, from installation, when the closeout question says it was bought. The
  *   term comes from the question's note ("20 years", "25 Year"), else it is assumed from the
  *   inverters (residential Home Hub: 25, otherwise 20) and marked as assumed.
@@ -33,6 +34,12 @@ final class Warranties
 		'solarinsure' => 'SolarInsure',
 		'none' => 'None (not our install)',
 		'unknown' => 'Unknown (needs review)',
+	];
+	/** projects.solarinsure_plan ('' = NULL). */
+	public const SOLARINSURE_PLANS = [
+		'' => 'Single 30-year program (before the split)',
+		'residential' => 'Residential (30 years from installation)',
+		'commercial' => 'Commercial (from PTO, 30 / 20 years)',
 	];
 	public const KINDS = [
 		'module_product' => 'Module product',
@@ -169,12 +176,6 @@ final class Warranties
 		return self::lines($p, $dates, $stored, array_column($inverters, 'description'));
 	}
 
-	/** A home (not commercial, nonprofit, government or agricultural). */
-	public static function residential(array $p): bool
-	{
-		return ($p['customer_type'] ?? 'residential') === 'residential' && empty($p['is_agricultural']);
-	}
-
 	/** True when the system is in: completed, legacy, or has PTO / install / inspection dates. */
 	public static function installed(array $p, array $d): bool
 	{
@@ -191,7 +192,7 @@ final class Warranties
 		$prog = self::program($p, $d);
 		$typed = $p['warranty_start'] ?? null;
 		$out = [];
-		$commercial = !self::residential($p);
+		$commercial = ($p['solarinsure_plan'] ?? null) === 'commercial';
 		if (in_array($prog['code'], ['trifecta', 'solarinsure'], true)) {
 			$behind = $commercial ? 'Wiring, balance of system and roof penetrations, behind SolarInsure' : 'Wiring and balance of system, behind SolarInsure';
 			$out[] = self::line([
@@ -325,7 +326,7 @@ final class Warranties
 	public static function fleet(): array
 	{
 		$projects = Db::all(
-			"SELECT p.id, p.project_number, p.name, p.archived_at, p.hold_state, p.is_legacy, p.warranty_program, p.warranty_start, p.is_agricultural,
+			"SELECT p.id, p.project_number, p.name, p.archived_at, p.hold_state, p.is_legacy, p.warranty_program, p.warranty_start, p.solarinsure_plan,
 					p.customer_type, p.site_city, c.name AS customer_name
 			 FROM projects p LEFT JOIN organizations c ON c.id = p.customer_id
 			 WHERE p.hold_state IS NULL OR p.hold_state <> 'cancelled'"
