@@ -223,8 +223,12 @@ final class Production
 			'sam_adjust' => Presales::num('production_sam_adjust'),
 		];
 		$point = [round((float) $o['site_lat'], 5), round((float) $o['site_lon'], 5)];
+		$keyParts = [$request, $point, SolarResource::DATASET];
+		if (in_array('tracker', array_column($arr, 'mount'), true)) {
+			$keyParts[] = 'dual-axis';   // trackers were modeled single-axis before; marks those estimates out of date
+		}
 		return ['missing' => [], 'notes' => $notes, 'request' => $request,
-			'key' => substr(sha1(json_encode([$request, $point, SolarResource::DATASET])), 0, 16)];
+			'key' => substr(sha1(json_encode($keyParts)), 0, 16)];
 	}
 
 	/** Run SAM for a ready build sheet and keep the result on it. Returns the reply (ok false with error on failure). */

@@ -19,7 +19,7 @@ namespace App;
 final class YieldEstimate
 {
 	/** Bump when yield_grid's math changes, so cached grids are made again. */
-	private const VERSION = 1;
+	private const VERSION = 2;   // 2: trackers dual-axis
 
 	public const MOUNTS = ['roof', 'ground', 'tracker'];
 

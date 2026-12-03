@@ -65,7 +65,7 @@ final class Presales
 
 	public const STATUSES = ['open' => 'Open', 'sold' => 'Sold', 'lost' => 'Lost'];
 
-	public const MOUNTS = ['roof' => 'Roof', 'ground' => 'Ground', 'carport' => 'Carport', 'pole' => 'Pole', 'tracker' => 'Tracker'];
+	public const MOUNTS = ['roof' => 'Roof', 'ground' => 'Ground', 'carport' => 'Carport', 'pole' => 'Pole', 'tracker' => 'Dual-axis tracker'];
 
 	public const TRIGGERS = [
 		'always'           => 'Always on',
@@ -313,7 +313,7 @@ final class Presales
 
 	public const CLASS_LABELS = ['residential' => 'Residential', 'commercial' => 'Non-Residential'];
 	public const SEGMENT_LABELS = ['' => 'All jobs', 'residential' => 'Residential only', 'commercial' => 'Non-Residential only'];
-	public const MOUNT_FILTERS = ['roof' => 'Rooftop', 'ground' => 'Ground mount', 'tracker' => 'Tracker'];
+	public const MOUNT_FILTERS = ['roof' => 'Rooftop', 'ground' => 'Ground mount', 'tracker' => 'Dual-axis tracker'];
 
 	/** Deposit amounts allowed for a class and DC size; the first is the default. */
 	public static function depositOptions(string $class, float $dcKw): array

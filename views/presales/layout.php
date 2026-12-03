@@ -77,7 +77,7 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 					<select id="new-mount">
 						<option value="roof">Roof</option>
 						<option value="ground">Ground</option>
-						<option value="tracker">Tracker</option>
+						<option value="tracker">Dual-axis tracker</option>
 					</select>
 				</label>
 				<label class="tool-pitch">Pitch <input type="text" id="new-pitch" value="6/12" inputmode="decimal" title="A roof pitch like 6/12, or a plain number for degrees. Arrays drawn on a Google roof face take its pitch instead."></label>
@@ -136,7 +136,7 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 							<select id="sel-mount">
 								<option value="roof">Roof</option>
 								<option value="ground">Ground</option>
-								<option value="tracker">Tracker</option>
+								<option value="tracker">Dual-axis tracker</option>
 							</select>
 						</label>
 						<label id="sel-material-wrap">Roof material

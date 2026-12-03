@@ -36,7 +36,7 @@ Actions:
 	              optimizer and other losses; shading comes on top), "sam_adjust": extra percent
 	              taken off the detailed model only}.
 	          Other losses go in as one DC loss and shading as a flat loss (soiling slot), so both
-	          models carry the same assumptions. Trackers are single-axis, north-south, backtracking.
+	          models carry the same assumptions. Trackers are dual-axis (Trifecta sells no single-axis).
 	yield_grid  {"weather_file", "mount", "losses", "inverter_eff"}: PVWatts v8 kWh per kW DC for a
 	          grid of tilts and azimuths (or a tracker's one value), for the site layout's live
 	          rough estimate.
@@ -490,7 +490,7 @@ def system(req):
 			strings = max(1, round(g['modules'] / per_string))
 		tracker = g['mount'] == 'tracker'
 		for k, v in (('modules_per_string', per_string), ('nstrings', strings), ('tilt', g['tilt']), ('azimuth', g['azimuth']),
-				('track_mode', 1 if tracker else 0), ('backtrack', 1 if tracker else 0), ('rotlim', 52), ('mppt_input', 1),
+				('track_mode', 2 if tracker else 0), ('backtrack', 0), ('rotlim', 52), ('mppt_input', 1),
 				('gcr', 0.35 if tracker else (0.4 if g['mount'] != 'roof' else 0.9))):
 			m.value('subarray%d_%s' % (i, k), v)
 		for k, v in (('mismatch_loss', 0), ('diodeconn_loss', 0), ('dcwiring_loss', other), ('tracking_loss', 0), ('nameplate_loss', 0),
@@ -529,7 +529,7 @@ def system(req):
 		s = w.SystemDesign
 		s.system_capacity = kw_dc * g['modules'] / modules
 		s.dc_ac_ratio = kw_dc / kw_ac
-		s.array_type = 3 if g['mount'] == 'tracker' else (1 if g['mount'] == 'roof' else 0)
+		s.array_type = 4 if g['mount'] == 'tracker' else (1 if g['mount'] == 'roof' else 0)
 		s.tilt = g['tilt']
 		s.azimuth = g['azimuth']
 		s.gcr = 0.35 if g['mount'] == 'tracker' else 0.4
@@ -611,9 +611,9 @@ def yield_grid(req):
 		w.execute()
 		return round(w.Outputs.ac_annual, 1)
 
-	# PVWatts array types as the "system" action uses them: 1 roof mount, 0 open rack, 3 tracker
+	# PVWatts array types as the "system" action uses them: 1 roof mount, 0 open rack, 4 dual-axis tracker
 	if mount == 'tracker':
-		return {'mount': mount, 'value': run(3, 0, 180, 0.35), 'runs': 1, 'seconds': round(time.time() - t0, 2)}
+		return {'mount': mount, 'value': run(4, 0, 180, 0.35), 'runs': 1, 'seconds': round(time.time() - t0, 2)}
 	array_type = 1 if mount == 'roof' else 0
 	flat = run(array_type, 0, 180)   # flat is the same in every direction
 	grid = [[flat] * len(YIELD_AZIMUTHS) if t == 0 else [run(array_type, t, a) for a in YIELD_AZIMUTHS] for t in YIELD_TILTS]
