@@ -58,6 +58,45 @@ final class Production
 	}
 
 	/**
+	 * The mounting assumptions a run used (tracking, bifacial rear-side gain, rack), as label and
+	 * plain sentence pairs for the build sheet and the proposal. Empty for a run from before SAM
+	 * reported them.
+	 *
+	 * @return list<array{0: string, 1: string}>
+	 */
+	public static function mountingAssumptions(array $prod): array
+	{
+		$m = $prod['mounting'] ?? null;
+		if (!is_array($m)) {
+			return [];
+		}
+		$groups = $prod['groups'] ?? [];
+		$offRoof = array_values(array_filter($groups, static fn ($g) => ($g['mount'] ?? 'roof') !== 'roof'));
+		$num = static fn (float $v, int $d = 2): string => $d > 0 ? rtrim(rtrim(number_format($v, $d, '.', ''), '0'), '.') : number_format($v, 0, '.', '');
+		$out = [];
+		if (!empty($m['tracking'])) {
+			$out[] = ['Tracking', 'Dual-axis trackers follow the sun all day (no backtracking)'];
+		}
+		if (empty($m['bifacial_module'])) {
+			$bif = 'None counted: the panels are not bifacial';
+		} elseif (!$offRoof) {
+			$bif = 'None counted: bifacial panels on a roof get too little light on the back to count';
+		} else {
+			$gcrs = array_unique(array_map(static fn ($g) => $num((float) ($g['gcr'] ?? 0)), $offRoof));
+			$bif = 'Counted on arrays off a roof: the back of the panel makes ' . $num((float) $m['bifaciality'] * 100, 0) . '% of what the front does'
+				. (!empty($m['clearance_m']) ? ', panels ' . $num((float) $m['clearance_m']) . ' m above the ground' : '')
+				. ', ground coverage ratio ' . implode(' / ', $gcrs) . ' (panel width over the spacing between rows)'
+				. ', ground reflectance from the weather data (0.2 where it has none)';
+			if (count($offRoof) < count($groups)) {
+				$bif .= '. The detailed model sets this for the whole system, so it counts the roof arrays too; PVWatts counts it per array';
+			}
+		}
+		$out[] = ['Bifacial gain', $bif];
+		$out[] = ['Panel cooling', $offRoof ? 'Open rack (air on both sides)' : 'Roof mount, more than 3.5 in. off the roof'];
+		return $out;
+	}
+
+	/**
 	 * What the estimate needs, from the build sheet as it stands.
 	 *
 	 * @param array $o      presales_opportunities row (site_lat, site_lon)
@@ -224,8 +263,9 @@ final class Production
 		];
 		$point = [round((float) $o['site_lat'], 5), round((float) $o['site_lon'], 5)];
 		$keyParts = [$request, $point, SolarResource::DATASET];
-		if (in_array('tracker', array_column($arr, 'mount'), true)) {
-			$keyParts[] = 'dual-axis';   // trackers were modeled single-axis before; marks those estimates out of date
+		if (array_diff(array_column($arr, 'mount'), ['roof'])) {
+			// Model changes for arrays off a roof (trackers dual-axis, PVWatts bifacial) mark those estimates out of date
+			$keyParts[] = 'off-roof-2';
 		}
 		return ['missing' => [], 'notes' => $notes, 'request' => $request,
 			'key' => substr(sha1(json_encode($keyParts)), 0, 16)];

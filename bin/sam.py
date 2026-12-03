@@ -489,9 +489,10 @@ def system(req):
 			per_string = max(1, round(inv['vdco'] / mod['vmp']))
 			strings = max(1, round(g['modules'] / per_string))
 		tracker = g['mount'] == 'tracker'
+		g['gcr'] = 0.35 if tracker else (0.4 if g['mount'] != 'roof' else 0.9)
 		for k, v in (('modules_per_string', per_string), ('nstrings', strings), ('tilt', g['tilt']), ('azimuth', g['azimuth']),
 				('track_mode', 2 if tracker else 0), ('backtrack', 0), ('rotlim', 52), ('mppt_input', 1),
-				('gcr', 0.35 if tracker else (0.4 if g['mount'] != 'roof' else 0.9))):
+				('gcr', g['gcr'])):
 			m.value('subarray%d_%s' % (i, k), v)
 		for k, v in (('mismatch_loss', 0), ('diodeconn_loss', 0), ('dcwiring_loss', other), ('tracking_loss', 0), ('nameplate_loss', 0),
 				('rear_soiling_loss', 0), ('rack_shading', 0), ('electrical_mismatch', 0)):
@@ -505,6 +506,16 @@ def system(req):
 	m.Losses.en_snow_model = 1 if snow else 0
 	m.Losses.use_snow_weather_file = 1 if snow else 0
 	m.AdjustmentFactors.adjust_constant = sam_adjust
+	bif_on = bool(any_ground and mod['bifacial'])
+	clearance = m.value('cec_bifacial_ground_clearance_height' if mod['kind'] == 'cec' else 'sixpar_bifacial_ground_clearance_height')
+	mounting = {
+		'tracking': 'dual-axis, no backtracking' if any(g['mount'] == 'tracker' for g in groups) else None,
+		'bifacial_module': bool(mod['bifacial']),
+		'bifacial_detailed': bif_on,          # one setting for the whole system in the detailed model
+		'bifaciality': 0.7,
+		'clearance_m': round(float(clearance), 2) if bif_on else None,
+		'rack': 'open rack' if any_ground else 'roof, more than 3.5 in. standoff',
+	}
 	m.execute()
 	# Each group's part of the year, by its subarray's DC output (the AC total split the same way)
 	dc = [sum(getattr(m.Outputs, 'subarray%d_dc_gross' % i)) for i in range(1, len(groups) + 1)]
@@ -536,7 +547,9 @@ def system(req):
 		s.inv_eff = min(99.5, max(90.0, inv_eff))
 		s.losses = (1 - keep) * 100
 		s.module_type = 1
-		s.bifaciality = 0
+		# Bifacial off a roof only, the same 0.7 as the detailed model (decided per array here)
+		s.bifaciality = 0.7 if (mod['bifacial'] and g['mount'] != 'roof') else 0
+		g['bifacial_pvwatts'] = s.bifaciality > 0
 		w.execute()
 		g['kwh_pvwatts'] = round(w.Outputs.ac_annual)
 		pv_monthly = [a + b for a, b in zip(pv_monthly, w.Outputs.ac_monthly)]
@@ -555,7 +568,7 @@ def system(req):
 		'other_loss_percent': round(other, 2), 'sam_adjust_percent': sam_adjust,
 		'snow_modeled': snow,
 		'weather_columns': cols,
-		'detailed': detailed, 'pvwatts': pvw,
+		'detailed': detailed, 'pvwatts': pvw, 'mounting': mounting,
 		'pysam': PySAM.__version__,
 		'library_release': open(version_file).read().strip() if os.path.isfile(version_file) else None,
 	}

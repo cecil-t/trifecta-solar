@@ -224,6 +224,7 @@ $incNote = $hasInc ? '<p class="footnote"><sup>*</sup> Includes the incentives l
 			<tr><th>Source</th><td>SAM, PVWatts and the NSRDB are from the U.S. Department of Energy's National Laboratory of the Rockies (formerly NREL)</td></tr>
 			<tr><th>System losses</th><td><?= e($p1((float) ($prod['other_loss_percent'] ?? 0), 2)) ?> (wiring, soiling, mismatch, connections and availability)<?= ($prod['mlpe'] ?? '') === 'optimizers' ? '; optimizers ' . e($p1((float) ($set['optimizer_loss'] ?? 0), 2)) : '' ?>; inverter losses from its CEC data</td></tr>
 			<tr><th>Shading</th><td><?= (float) max(array_map(static fn ($x) => (float) ($x['shading_pct'] ?? 0), $arrays ?: [[]])) > 0 ? 'Per array, as listed above' : 'None expected' ?></td></tr>
+			<?php foreach (Production::mountingAssumptions($prod) as [$label, $text]): ?><tr><th><?= e($label) ?></th><td><?= e($text) ?></td></tr><?php endforeach; ?>
 			<tr><th>Snow</th><td>Not modeled</td></tr>
 		</table>
 	<?php endif; ?>
