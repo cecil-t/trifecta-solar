@@ -71,7 +71,7 @@ final class Presales
 		'always'           => 'Always on',
 		'ground_work'      => 'Automatic: trenching, boring, foundations or a ground, pole or tracker array',
 		'pole_tracker'     => 'Automatic: a pole or tracker array, or tracker install type',
-		'difficult_access' => 'Automatic: an array steeper than the steep threshold, or equipment rental (crane, telehandler); can also be checked by hand',
+		'difficult_access' => 'Automatic: an array steeper than the steep threshold; can also be checked by hand (crane work, difficult access)',
 		'manual'           => 'Checked by hand on the build sheet',
 	];
 

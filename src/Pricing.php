@@ -72,7 +72,6 @@ final class Pricing
 		$equipCost = 0.0;
 		$taxTotal = 0.0;
 		$hasSitework = false;
-		$hasEquipmentRental = false;
 		$overrideCount = 0;
 		$passTotal = 0.0;    // pass-through lines: after markup, no commission
 		$passPayout = 0.0;   // ...of which paid to the salesperson
@@ -134,9 +133,6 @@ final class Pricing
 			if ($subtotal > 0 && in_array($cat, ['sitework', 'foundation', 'trench_parts'], true)) {
 				$hasSitework = true;
 			}
-			if ($subtotal > 0 && $cat === 'equipment') {
-				$hasEquipmentRental = true;
-			}
 			$out[$i] = $l + [
 				'qty_resolved' => $qty, 'unit_total' => $unit, 'subtotal' => $subtotal, 'min_applied' => $minApplied,
 				'overridden' => $lineOverridden, 'catalog_unit' => $catalogUnit + $addOns,
@@ -188,8 +184,9 @@ final class Pricing
 					$why = $poleTracker ? 'Pole or tracker mount' : null;
 					break;
 				case 'difficult_access':
-					$why = $steepArrays ? 'Array steeper than ' . rtrim(rtrim(number_format($steep, 1), '0'), '.') . '°'
-						: ($hasEquipmentRental ? 'Equipment rental (crane or lift)' : null);
+					// Only a steep roof turns this on. Equipment rental (telehandler, lift, excavator) is
+					// routine staging and already priced as its own line; crane jobs are checked by hand.
+					$why = $steepArrays ? 'Array steeper than ' . rtrim(rtrim(number_format($steep, 1), '0'), '.') . '°' : null;
 					break;
 			}
 			$auto = $why !== null;
