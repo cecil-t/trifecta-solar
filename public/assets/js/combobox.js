@@ -1,7 +1,9 @@
 // <select data-searchable>: type to search a long dropdown. The select stays in the form (hidden)
 // and is still what gets posted; picking a match sets its value and fires "change", so anything
 // listening to the select (data-sets-customer, data-reveal) works as before. Every word typed must
-// appear somewhere in the option's text, in any order. No framework, no inline script or style.
+// appear somewhere in the option's text, in any order. Options marked data-fallback (a record a
+// preferred option already covers) only show when none of the other options match what was typed.
+// No framework, no inline script or style.
 (function () {
 	let uid = 0;
 	const words = (s) => s.toLowerCase().split(/\s+/).filter(Boolean);
@@ -12,7 +14,7 @@
 		const id = 'combo-' + (++uid);
 		// Options are read each time, since a page may rebuild them (the build sheet filters by install type)
 		const options = () => Array.from(sel.options).map((o) => ({
-			value: o.value, text: o.textContent.trim(), hay: o.textContent.toLowerCase(), always: o.hasAttribute('data-always'),
+			value: o.value, text: o.textContent.trim(), hay: o.textContent.toLowerCase(), always: o.hasAttribute('data-always'), fallback: o.hasAttribute('data-fallback'),
 			group: o.parentElement && o.parentElement.tagName === 'OPTGROUP' ? o.parentElement.label : '',
 		}));
 
@@ -65,9 +67,11 @@
 		function render(all) {
 			const terms = all ? [] : words(input.value);
 			const opts = options();
-			shown = terms.length
-				? [...opts.filter((o) => !o.always && o.value !== '' && terms.every((t) => o.hay.includes(t))), ...opts.filter((o) => o.always)]
-				: opts.slice();
+			let matches = terms.length ? opts.filter((o) => !o.always && o.value !== '' && terms.every((t) => o.hay.includes(t))) : opts.filter((o) => !o.always);
+			if (matches.some((o) => !o.fallback && o.value !== '')) {
+				matches = matches.filter((o) => !o.fallback);
+			}
+			shown = terms.length ? [...matches, ...opts.filter((o) => o.always)] : opts.filter((o) => o.always || matches.includes(o));
 			shown = shown.slice(0, terms.length ? 60 : 400);
 			list.replaceChildren();
 			if (!shown.some((o) => !o.always)) {

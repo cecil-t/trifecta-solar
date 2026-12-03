@@ -115,11 +115,11 @@ $monitorFields = static function () use ($v, $sel, $monitorChoices): string {
 			<option value="new" data-always>+ New customer (not in the tracker)</option>
 			<?php foreach ($picker as $group => $list): ?>
 				<optgroup label="<?= e($group) ?>">
-					<?php foreach ($list as $val => $label): ?><option value="<?= e($val) ?>"><?= e($label) ?></option><?php endforeach; ?>
+					<?php foreach ($list as $val => $o): ?><option value="<?= e($val) ?>"<?= $o['fallback'] ? ' data-fallback' : '' ?>><?= e($o['label']) ?></option><?php endforeach; ?>
 				</optgroup>
 			<?php endforeach; ?>
 		</select>
-		<p class="hint">Start typing a project number, a name, a street or a monitoring system ID. Most tickets start from a project: it fills in the customer, site, monitoring and warranty.</p>
+		<p class="hint">Start typing a project number, a name, a street or a monitoring system ID. Projects come first: a customer or monitoring system that belongs to a project only shows when no project matches.</p>
 		<p class="picker-alt"><a href="/service/new?new=1">New customer</a> for a system that isn't in the tracker yet.</p>
 		<noscript><button class="btn btn-primary">Next</button></noscript>
 	</form>

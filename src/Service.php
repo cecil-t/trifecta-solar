@@ -138,10 +138,12 @@ final class Service
 	}
 
 	/**
-	 * Everything the new ticket's "What system is this about?" search can pick, as grouped options
-	 * (value => label). Labels carry the address and vendor ID so any of them finds the record.
+	 * Everything the new ticket's "What system is this about?" search can pick, as grouped options.
+	 * Labels carry the address and vendor ID so any of them finds the record. A monitoring system
+	 * linked to a project and a customer who has a project are fallbacks: the search lists them only
+	 * when no project matches, so the project is what gets picked.
 	 *
-	 * @return array<string,array<string,string>> group label => [value => label]
+	 * @return array<string,array<string,array{label:string,fallback:bool}>> group label => [value => option]
 	 */
 	public static function pickerChoices(): array
 	{
@@ -151,16 +153,20 @@ final class Service
 				FROM projects p LEFT JOIN organizations c ON c.id = p.customer_id ORDER BY p.project_number DESC') as $p) {
 			$name = (string) $p['name'];
 			$extra = array_filter([$p['customer'] && stripos($name, (string) $p['customer']) === false ? $p['customer'] : null, $place($p)]);
-			$out['Projects']['p:' . $p['id']] = $p['project_number'] . ' ' . $name . ($extra ? ' - ' . implode(', ', $extra) : '');
+			$out['Projects']['p:' . $p['id']] = ['label' => $p['project_number'] . ' ' . $name . ($extra ? ' - ' . implode(', ', $extra) : ''), 'fallback' => false];
 		}
-		foreach (Db::all('SELECT id, vendor, vendor_site_id, name, site_street AS street, site_city AS city FROM monitor_sites ORDER BY name COLLATE NOCASE, vendor_site_id') as $m) {
+		foreach (Db::all('SELECT id, vendor, vendor_site_id, name, site_street AS street, site_city AS city, project_id FROM monitor_sites ORDER BY name COLLATE NOCASE, vendor_site_id') as $m) {
 			$vendor = MonitorCollector::VENDORS[$m['vendor']] ?? $m['vendor'];
 			$where = $place($m);
-			$out['Monitoring systems']['m:' . $m['id']] = ($m['name'] !== '' ? $m['name'] . ' - ' : '') . $vendor . ' ID ' . $m['vendor_site_id'] . ($where !== '' ? ', ' . $where : '');
+			$out['Monitoring systems']['m:' . $m['id']] = [
+				'label' => ($m['name'] !== '' ? $m['name'] . ' - ' : '') . $vendor . ' ID ' . $m['vendor_site_id'] . ($where !== '' ? ', ' . $where : ''),
+				'fallback' => (int) $m['project_id'] > 0,
+			];
 		}
-		foreach (Db::all("SELECT id, name, street, city FROM organizations WHERE type = 'customer' ORDER BY name COLLATE NOCASE") as $c) {
+		foreach (Db::all("SELECT o.id, o.name, o.street, o.city, EXISTS (SELECT 1 FROM projects p WHERE p.customer_id = o.id) AS has_project
+				FROM organizations o WHERE o.type = 'customer' ORDER BY o.name COLLATE NOCASE") as $c) {
 			$where = $place($c);
-			$out['Customers']['c:' . $c['id']] = $c['name'] . ($where !== '' ? ' - ' . $where : '');
+			$out['Customers']['c:' . $c['id']] = ['label' => $c['name'] . ($where !== '' ? ' - ' . $where : ''), 'fallback' => (bool) $c['has_project']];
 		}
 		return $out;
 	}
