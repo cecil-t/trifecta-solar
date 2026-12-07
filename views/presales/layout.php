@@ -95,29 +95,31 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 			</div>
 		</div>
 		<div class="layout-main">
-			<div class="layout-map" id="layout-map">
-				<svg id="layout-svg" class="layout-svg" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="Satellite map with the panel layout" tabindex="0">
-					<g id="layer-base"></g>
-					<g id="layer-tiles"></g>
-					<g id="layer-roof"></g>
-					<g id="layer-arrays"></g>
-					<g id="layer-measures"></g>
-					<g id="layer-draft"></g>
-					<g id="layer-handles"></g>
-				</svg>
-				<div class="layout-hint" id="layout-hint" role="status"></div>
-				<div class="pview-frame" id="pview-frame" hidden></div>
-				<div class="pview-bar" id="pview-bar" hidden>
-					<span class="small" id="pview-note">Move and zoom the map so the dashed frame shows what the proposal should show.</span>
-					<span class="pview-actions">
-						<button type="button" class="btn btn-small btn-primary" id="pview-save">Save proposal view</button>
-						<button type="button" class="btn btn-small btn-ghost" id="pview-auto" title="Go back to framing the proposal's aerial on the arrays">Automatic view</button>
-						<button type="button" class="btn btn-small btn-ghost" id="pview-cancel">Cancel</button>
-					</span>
+			<div class="layout-mapcol">
+				<div class="layout-map" id="layout-map">
+					<svg id="layout-svg" class="layout-svg" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="Satellite map with the panel layout" tabindex="0">
+						<g id="layer-base"></g>
+						<g id="layer-tiles"></g>
+						<g id="layer-roof"></g>
+						<g id="layer-arrays"></g>
+						<g id="layer-measures"></g>
+						<g id="layer-draft"></g>
+						<g id="layer-handles"></g>
+					</svg>
+					<div class="pview-frame" id="pview-frame" hidden></div>
+					<div class="pview-bar" id="pview-bar" hidden>
+						<span class="small" id="pview-note">Move and zoom the map so the dashed frame shows what the proposal should show.</span>
+						<span class="pview-actions">
+							<button type="button" class="btn btn-small btn-primary" id="pview-save">Save proposal view</button>
+							<button type="button" class="btn btn-small btn-ghost" id="pview-auto" title="Go back to framing the proposal's aerial on the arrays">Automatic view</button>
+							<button type="button" class="btn btn-small btn-ghost" id="pview-cancel">Cancel</button>
+						</span>
+					</div>
+					<img class="layout-glogo" src="<?= asset('assets/img/google-maps-logo.svg') ?>" alt="Google Maps" width="86" height="18">
+					<div class="layout-scale" id="layout-scale"><span id="layout-scale-bar"></span><span id="layout-scale-text"></span></div>
+					<div class="layout-attrib" id="layout-attrib"></div>
 				</div>
-				<img class="layout-glogo" src="<?= asset('assets/img/google-maps-logo.svg') ?>" alt="Google Maps" width="86" height="18">
-				<div class="layout-scale" id="layout-scale"><span id="layout-scale-bar"></span><span id="layout-scale-text"></span></div>
-				<div class="layout-attrib" id="layout-attrib"></div>
+				<p class="layout-hint" id="layout-hint" role="status"></p>
 			</div>
 			<aside class="layout-side">
 				<div class="layout-box">

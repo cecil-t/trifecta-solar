@@ -2021,16 +2021,15 @@
 	svg.dataset.tool = 'select';
 	syncModuleFields();
 	drawModules();
-	// Open where it was left, unless no array is in that view
-	const r0 = svg.getBoundingClientRect();
-	const inView = S.arrays.some((a) => {
-		const c = centerOf(a).map;
-		return Math.abs(c[0] - S.view.cx) < r0.width * S.view.mpp / 2 && Math.abs(c[1] - S.view.cy) < r0.height * S.view.mpp / 2;
-	});
-	if (!saved || !saved.view || (S.arrays.length && !inView)) {
-		fit();
-	} else {
+	// Open on what the proposal shows: the saved proposal view, else the automatic framing on the
+	// arrays, else (no arrays yet) the site pin
+	const opening = S.pview || autoView();
+	if (opening) {
+		const r0 = svg.getBoundingClientRect();
+		S.view = { cx: opening.cx, cy: opening.cy, mpp: clamp(Math.max(opening.w / r0.width, opening.w / ASPECT / r0.height), 0.004, 4) };
 		updateView();
+	} else {
+		fit();
 	}
 	drawArrays();
 	updateUndo();
