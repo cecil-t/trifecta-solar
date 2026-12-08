@@ -457,8 +457,9 @@ $folded = [];
 						<thead><tr><th>Array</th><th>Mount</th><th>Roof material</th><th class="num">Azimuth</th><th class="num">Tilt</th><th class="num">Panels</th><th class="num">Shade %</th><th class="num">Area</th><th class="num">Perimeter</th><th>Orientation</th></tr></thead>
 						<tbody>
 							<?php foreach (array_values($arrays) as $ai => $a): $tilt = $a['tilt'] !== null ? (float) $a['tilt'] : null; $az = $a['azimuth'] !== null ? (int) $a['azimuth'] : null; $st = $arrayStats['rows'][$ai]; ?>
-								<tr<?= $tilt !== null && $tilt > $steep ? ' class="is-steep"' : '' ?>>
-									<td><?= e($a['name']) ?><?= $a['shading_note'] ? '<div class="small muted">' . e($a['shading_note']) . '</div>' : '' ?><?= empty($a['layout_key']) ? ' <span class="chip">Typed</span>' : '' ?></td>
+								<?php $rowCls = trim(($tilt !== null && $tilt > $steep ? 'is-steep' : '') . ($a['shading_note'] ? ' has-note' : '')); ?>
+								<tr<?= $rowCls !== '' ? ' class="' . $rowCls . '"' : '' ?>>
+									<td><?= e($a['name']) ?><?= empty($a['layout_key']) ? ' <span class="chip">Typed</span>' : '' ?></td>
 									<td><?= e(Presales::MOUNTS[$a['mount']] ?? $a['mount']) ?></td>
 									<td><?= e($a['material'] ? (Projects::ROOF_MATERIALS[$a['material']] ?? $a['material']) : '') ?></td>
 									<td class="num"><?= $az !== null ? $az . '°' : '' ?></td>
@@ -469,6 +470,9 @@ $folded = [];
 									<td class="num"><?= $st['perimeter'] !== null ? e(App\Layout::feetUp($st['perimeter'])) : '' ?></td>
 									<td><span class="array-pitch"><?= $orient($az, $tilt, (string) $a['mount'], true) ?></span></td>
 								</tr>
+								<?php if ($a['shading_note']): ?>
+									<tr class="array-note"><td colspan="10"><strong>Shading note:</strong> <?= e($a['shading_note']) ?></td></tr>
+								<?php endif; ?>
 							<?php endforeach; ?>
 						</tbody>
 					</table>
