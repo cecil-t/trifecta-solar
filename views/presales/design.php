@@ -618,7 +618,8 @@ $folded = [];
 
 		<section class="card band" id="sec-labor">
 			<div class="card-head card-head-plain band-head">
-				<h2><?= $foldBtn('sec-labor', 'Labor, site visit and travel', false) ?>Labor, site visit and travel</h2>
+				<?php $laborTitle = empty($d['commission_plan']) ? 'Labor, site visit and travel' : 'Labor and travel'; ?>
+				<h2><?= $foldBtn('sec-labor', $laborTitle, false) ?><?= e($laborTitle) ?></h2>
 				<span class="small">Labor <strong data-v="labor"><?= e($m($calc['labor'])) ?></strong> (<span data-v="labor_pw"><?= $calc['dc_watts'] > 0 ? e(Presales::perWatt($calc['labor'] / $calc['dc_watts'])) : '-' ?></span>/W) &middot; travel <span data-v="expenses"><?= e($m($calc['overnight'] + $calc['per_diem'])) ?></span></span>
 			</div>
 			<div class="grid-form">

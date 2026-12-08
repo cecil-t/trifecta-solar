@@ -431,6 +431,7 @@ textarea { font: inherit; padding: .55rem .7rem; border: 1px solid #cdd5d0; bord
 .field-label { font-weight: 600; font-size: .88rem; }
 .boxrow { display: flex; gap: 1.5rem; flex-wrap: wrap; }
 .boxwrap { flex-direction: row; align-items: center; gap: .5rem; font-weight: 500; min-height: 2.75rem; }
+.boxwrap input { flex-shrink: 0; }
 .mt-sm { margin-top: .8rem; }
 .grid-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 h3.sub, h2.sub { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 1.2rem 0 .5rem; }

@@ -126,6 +126,11 @@ final class Designs
 			'created_by' => Auth::id(),
 			'updated_by' => Auth::id(),
 		]);
+		// Catalog items marked for every new build sheet start as lines at quantity 1
+		$sortLine = 0;
+		foreach (Db::all('SELECT * FROM catalog_items WHERE is_active = 1 AND auto_add = 1 ORDER BY category, sort_order, id') as $item) {
+			Db::insert('presales_design_lines', self::snapshot($item) + ['design_id' => $id, 'qty' => 1, 'ext_warranty' => 0, 'sort_order' => ++$sortLine]);
+		}
 		Activity::event('presales', $oppId, 'Build sheet "' . $name . '" created');
 		return $id;
 	}

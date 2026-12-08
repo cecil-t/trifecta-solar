@@ -84,7 +84,8 @@ $dis = $canEdit ? '' : 'disabled';
 			<div class="checkfield">
 				<span class="field-label">Active</span>
 				<label class="boxwrap"><input type="checkbox" name="is_active" value="1" <?= $v('is_active', 1) ? 'checked' : '' ?> <?= $dis ?>> Offered on build sheets</label>
-				<small class="hint">Retire instead of deleting; old build sheets still name it.</small>
+				<label class="boxwrap"><input type="checkbox" name="auto_add" value="1" <?= $v('auto_add') ? 'checked' : '' ?> <?= $dis ?>> Added to every new build sheet</label>
+				<small class="hint">Retire instead of deleting; old build sheets still name it. Added items start at quantity 1 and can be removed.</small>
 			</div>
 		</div>
 	</section>
