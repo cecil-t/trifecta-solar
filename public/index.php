@@ -122,6 +122,7 @@ $r->get('/presales/catalog/{id}', [CatalogController::class, 'edit']);
 $r->post('/presales/catalog/{id}', [CatalogController::class, 'update']);
 $r->post('/presales/catalog/{id}/confirm', [CatalogController::class, 'confirm']);
 $r->get('/presales/rates', [PresalesRatesController::class, 'show']);
+$r->get('/presales/production-explainer', [App\Controllers\ExplainerController::class, 'production']);
 $r->get('/presales/utility-rates', [PresalesController::class, 'utilityRates']);
 $r->post('/presales/bill-read', [App\Controllers\BillController::class, 'read']);
 $r->get('/presales/requests/{id}', [App\Controllers\WebRequestController::class, 'show']);

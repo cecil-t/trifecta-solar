@@ -1291,6 +1291,17 @@ a[href^="tel:"] { white-space: nowrap; }
 .sheet-table + p { margin: .35rem 0 0; }
 .sheet-notes { font-size: .88rem; padding: .6rem .75rem; background: #f7f9f7; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
 .sheet-foot { margin-top: 1.4rem; padding-top: .4rem; border-top: 1px solid var(--border); font-size: .72rem; color: var(--muted); text-align: center; }
+/* Production explainer handout */
+.explain .sheet-sec { margin-top: .9rem; }
+.explain p, .explain li { font-size: .85rem; line-height: 1.4; }
+.explain p { margin: .35rem 0 .5rem; }
+.explain ul { margin: .3rem 0 .5rem; padding-left: 1.1rem; }
+.explain li { margin-bottom: .25rem; }
+.explain .sheet-table tbody th { width: 8.5rem; text-transform: none; letter-spacing: 0; font-size: .8rem; color: var(--text); padding-top: .35rem; }
+.sheet-sources ol { margin: .3rem 0 0; padding-left: 1.3rem; }
+.explain .sheet-table td, .explain .sheet-table th { padding-top: .2rem; padding-bottom: .2rem; }
+.explain .sheet-table tfoot td { font-weight: 600; }
+.explain .sheet-sources li { font-size: .68rem; line-height: 1.35; margin-bottom: .2rem; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
 	.sheet { margin: 0; padding: 1rem; border-radius: 0; box-shadow: none; }
 	.sheet-tools { margin-top: 0; }

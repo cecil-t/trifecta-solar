@@ -101,6 +101,7 @@ $rules = $rules ?: [[]];
 	<section class="card band" id="production">
 		<h2>Production estimate</h2>
 		<p class="hint">Defaults for the build sheet's production estimate (SAM's detailed model and PVWatts v8, both run every time). Shading is per array on the build sheet. Inverter losses come from each inverter's CEC data, so they are not set here. A build sheet's estimate keeps the values it ran with; running it again uses these.</p>
+		<p><a href="/presales/production-explainer?back=<?= e(rawurlencode('/presales/rates#production')) ?>" class="btn btn-ghost btn-small" target="_blank" rel="noopener">Production explainer</a> <span class="muted small">A printable handout on how production is estimated, for salespeople and customers.</span></p>
 		<div class="grid-form">
 			<label>Estimate the proposal uses
 				<select name="settings[production_model]" <?= $dis ?>>
