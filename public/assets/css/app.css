@@ -1968,7 +1968,7 @@ input.is-auto, select.is-auto { background: #fff7dd; border-color: #e7b84a; box-
 .tool.is-active { background: var(--blue); border-color: var(--blue); color: #fff; }
 .layout-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; border: 1px solid var(--border); border-top: 0; border-radius: 0 0 var(--radius-sm) var(--radius-sm); background: var(--surface); }
 .layout-mapcol { display: flex; flex-direction: column; min-width: 0; }
-.layout-map { position: relative; height: calc(100vh - 258px); min-height: 520px; background: #cfd6d2; overflow: hidden; }
+.layout-map { position: relative; height: calc(100vh - 230px); min-height: 520px; background: #cfd6d2; overflow: hidden; }
 .layout-svg { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; outline: none; }
 .layout-svg[data-tool="draw"], .layout-svg[data-tool="measure"] { cursor: crosshair; }
 .layout-svg[data-tool="panels"] { cursor: cell; }
