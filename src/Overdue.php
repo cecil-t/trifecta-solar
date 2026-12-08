@@ -89,6 +89,7 @@ final class Overdue
 				'due' => (string) $d['due_on'],
 				'days' => self::daysLate((string) $d['due_on'], $today),
 				'owner_id' => (int) $d['assigned_to'],
+				'project_id' => (int) $d['project_id'],
 			];
 		}
 		return $out;
@@ -145,7 +146,7 @@ final class Overdue
 		};
 		return [
 			'missed' => array_map(static fn ($m) => $line($m, $m['label'], 'Target', $m['target'], '#task-' . $m['id'], false), $flags['missed']),
-			'todos' => array_map(static fn ($d) => $line($d, $d['title'], 'Due', $d['due'], '/tasks/' . $d['id'], true), $flags['todos']),
+			'todos' => array_map(static fn ($d) => $line($d, $d['title'], 'Due', $d['due'], '/tasks/' . $d['id'] . '?from=' . rawurlencode('/projects/' . $d['project_id'] . '#todos'), true), $flags['todos']),
 			'late' => self::late($flags['missed']),
 		];
 	}

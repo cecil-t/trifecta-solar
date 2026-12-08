@@ -102,6 +102,7 @@ final class TodoController
 		$id = Db::insert('todos', $data + ['created_by' => Auth::id()]);
 		$assignee = (string) Db::value('SELECT name FROM users WHERE id = ?', [$data['assigned_to']]);
 		Activity::event('todo', $id, 'Assigned to ' . $assignee . ($data['due_on'] ? ', due ' . fmt_date($data['due_on']) : ''));
+		$this->rememberOrigin($id, $this->back(''));
 		$this->logOnParent($data, 'Task assigned to ' . $assignee . ': ' . $data['title']);
 		flash('success', (int) $data['assigned_to'] === Auth::id() ? 'Task added to your list.' : 'Task assigned to ' . $assignee . '.');
 		redirect($this->back('/tasks/' . $id));
@@ -149,10 +150,14 @@ final class TodoController
 		$commentsOnly = Activity::commentsOnlyView('todo', $id);
 		$detailsDraft = $_SESSION['todo_details_draft'][$id] ?? null;
 		unset($_SESSION['todo_details_draft'][$id]);
+		if (isset($_GET['from'])) {
+			$this->rememberOrigin($id, local_path((string) $_GET['from'], ''));
+		}
+		[$backUrl, $backLabel] = $this->origin($id);
 		View::render('tasks/show', [
 			'title' => $d['title'], 'd' => $d, 'activity' => Activity::feed('todo', $id, $commentsOnly),
 			'commentsOnly' => $commentsOnly, 'detailsDraft' => $detailsDraft,
-			'listUrl' => ($_SESSION['tasks_list'] ?? '/tasks') . '#todo-' . $id,
+			'backUrl' => $backUrl, 'backLabel' => $backLabel,
 		]);
 	}
 
@@ -205,8 +210,10 @@ final class TodoController
 		Db::run("DELETE FROM activity_log WHERE entity_type = 'todo' AND entity_id = ?", [$id]);
 		Db::run('DELETE FROM todos WHERE id = ?', [$id]);
 		$this->logOnParent($d, 'Task deleted: ' . $d['title']);
+		[$to] = $this->origin($id);
+		unset($_SESSION['task_from'][$id]);
 		flash('success', 'Task deleted.');
-		redirect('/tasks');
+		redirect($to);
 	}
 
 	private function input(): array
@@ -242,6 +249,41 @@ final class TodoController
 		if (!empty($d['service_id'])) {
 			Activity::event('service', (int) $d['service_id'], $body);
 		}
+	}
+
+	/**
+	 * Remember the page a task was opened from (a project, a service ticket, the dashboard),
+	 * for this sign-in, so its back link still leads there after Edit, saves and comments.
+	 * Opened from the Tasks list (or nowhere known), the back link is the Tasks list.
+	 */
+	private function rememberOrigin(int $id, string $from): void
+	{
+		if ($from === '' || str_starts_with($from, '/tasks')) {
+			unset($_SESSION['task_from'][$id]);
+		} else {
+			$_SESSION['task_from'][$id] = $from;
+		}
+	}
+
+	/** [url, label] for the task page's back link. */
+	private function origin(int $id): array
+	{
+		$from = (string) ($_SESSION['task_from'][$id] ?? '');
+		if ($from === '') {
+			return [($_SESSION['tasks_list'] ?? '/tasks') . '#todo-' . $id, 'Tasks'];
+		}
+		if (preg_match('#^/projects/(\d+)#', $from, $m)) {
+			$name = Db::value("SELECT project_number || ' ' || name FROM projects WHERE id = ?", [(int) $m[1]]);
+			return [$from, $name !== null ? (string) $name : 'Project'];
+		}
+		if (preg_match('#^/service/(\d+)#', $from, $m)) {
+			$name = Db::value("SELECT t.ticket_number || COALESCE(' ' || c.name, '') FROM service_tickets t LEFT JOIN organizations c ON c.id = t.customer_id WHERE t.id = ?", [(int) $m[1]]);
+			return [$from, $name !== null ? (string) $name : 'Service ticket'];
+		}
+		if ($from === '/' || str_starts_with($from, '/#')) {
+			return [$from, 'Dashboard'];
+		}
+		return [$from, 'Back'];
 	}
 
 	/** Local return path from ?back= / POST back, else the default. */

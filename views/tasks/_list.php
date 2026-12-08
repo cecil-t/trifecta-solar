@@ -30,7 +30,7 @@ $preview = static function (?string $details): string {
 				<button class="checkbox-btn" title="<?= $d['done_at'] ? 'Reopen' : 'Mark done' ?>" aria-label="<?= $d['done_at'] ? 'Reopen' : 'Mark done' ?>: <?= e($d['title']) ?>"><?= $d['done_at'] ? '&#10003;' : '' ?></button>
 			</form>
 			<div class="todo-main">
-				<a href="/tasks/<?= (int) $d['id'] ?>" class="todo-title"><?= e($d['title']) ?></a>
+				<a href="/tasks/<?= (int) $d['id'] ?>?from=<?= e(rawurlencode($back)) ?>" class="todo-title"><?= e($d['title']) ?></a>
 				<?php if ($details !== ''): ?><p class="todo-details"><?= e($details) ?></p><?php endif; ?>
 				<?php if ($columns): ?>
 					<?php if (((int) $d['created_by'] !== (int) $d['assigned_to'] && $d['creator_name']) || $d['done_at']): ?>
