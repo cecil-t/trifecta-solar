@@ -852,8 +852,8 @@ final class Designs
 				$out[] = 'The deposit is more than a third of the price. PA\'s Home Improvement Consumer Protection Act limits a home job\'s down payment to one third.';
 			}
 		}
-		if (!empty($has['modules']) && !empty($has['inverters']) && $calc['ratio'] !== null && ($calc['ratio'] > 2 || $calc['ratio'] < 0.95)) {
-			$out[] = 'The DC/AC ratio is ' . number_format($calc['ratio'], 2) . ', outside 0.95 to 2. Check the inverter size.';
+		if (!empty($has['modules']) && !empty($has['inverters']) && $calc['ratio'] !== null && ($calc['ratio'] > 2 || $calc['ratio'] < 0.92)) {
+			$out[] = 'The DC/AC ratio is ' . number_format($calc['ratio'], 2) . ', outside 0.92 to 2. Check the inverter size.';
 		}
 		return $out;
 	}
