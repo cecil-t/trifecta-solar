@@ -226,10 +226,12 @@ final class PresalesController
 		[$vis, $vp] = Presales::visibleWhere();
 		$otherOpps = $o['customer_id'] ? Db::all('SELECT o.id, o.name, o.status FROM presales_opportunities o WHERE o.customer_id = ? AND o.id <> ? AND ' . $vis . ' ORDER BY o.updated_at DESC', [$o['customer_id'], $id, ...$vp]) : [];
 		$customerProjects = $o['customer_id'] ? Db::all('SELECT id, project_number, name FROM projects WHERE customer_id = ? ORDER BY project_number DESC', [$o['customer_id']]) : [];
+		$commentsOnly = Activity::commentsOnlyView('presales', $id);
 		View::render('presales/show', [
 			'title' => $o['name'], 'o' => $o, 'cards' => $cards, 'contacts' => $contacts, 'otherOpps' => $otherOpps,
 			'customerProjects' => $customerProjects,
-			'activity' => Activity::feed('presales', $id),
+			'activity' => Activity::feed('presales', $id, $commentsOnly),
+			'commentsOnly' => $commentsOnly,
 		]);
 	}
 

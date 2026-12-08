@@ -25,28 +25,48 @@ $canDelete = Auth::isAdmin() || (int) $d['created_by'] === Auth::id() || (int) $
 	</div>
 </div>
 
-<div class="grid-2">
-	<section class="card">
-		<h2>Details</h2>
-		<?= $d['details'] ? '<p class="desc-text">' . nl2br(e($d['details']), false) . '</p>' : '<p class="muted">No details.</p>' ?>
-		<dl class="kv">
-			<dt>Assigned to</dt><dd><?= e($d['assignee_name']) ?></dd>
-			<dt>Assigned by</dt><dd><?= e($d['creator_name'] ?? 'System') ?> &middot; <?= e(fmt_dt($d['created_at'], 'm/d/Y')) ?></dd>
-			<?php if ($link): ?><dt>For</dt><dd><a href="<?= e($link[0]) ?>"><?= e($link[1]) ?></a></dd><?php endif; ?>
-			<?php if ($d['done_at']): ?><dt>Done</dt><dd><?= e(fmt_dt($d['done_at'])) ?><?= $d['done_by_name'] ? ' by ' . e($d['done_by_name']) : '' ?></dd><?php endif; ?>
-		</dl>
-		<?php if ($canDelete): ?>
-			<form method="post" action="<?= $back ?>/delete" data-confirm="Delete this task? This cannot be undone." class="mt-sm"><?= Csrf::field() ?><button class="linklike text-red small">Delete task</button></form>
-		<?php endif; ?>
-	</section>
+<section class="card" id="details">
+	<h2>Details</h2>
+	<?php if ($detailsDraft !== null): ?>
+		<div class="notes-saved">
+			<div class="muted small">Saved version:</div>
+			<div class="notes-saved-text"><?= $d['details'] !== null ? e($d['details']) : '<em>blank</em>' ?></div>
+		</div>
+	<?php endif; ?>
+	<form method="post" action="<?= $back ?>/details" class="notes-form" data-notes<?= $detailsDraft !== null ? ' data-dirty' : '' ?>>
+		<?= Csrf::field() ?>
+		<input type="hidden" name="details_seen" value="<?= e(sha1((string) $d['details'])) ?>">
+		<textarea name="details" rows="2" aria-label="Task details" data-autogrow placeholder="Anything they need to know"><?= "\n" . e($detailsDraft ?? (string) $d['details']) ?></textarea>
+		<div class="notes-actions">
+			<button class="btn btn-primary btn-small" data-notes-save>Save details</button>
+			<span class="muted small" data-notes-status></span>
+		</div>
+	</form>
+	<dl class="kv mt-sm">
+		<dt>Assigned to</dt><dd><?= e($d['assignee_name']) ?></dd>
+		<dt>Assigned by</dt><dd><?= e($d['creator_name'] ?? 'System') ?> &middot; <?= e(fmt_dt($d['created_at'], 'm/d/Y')) ?></dd>
+		<?php if ($link): ?><dt>For</dt><dd><a href="<?= e($link[0]) ?>"><?= e($link[1]) ?></a></dd><?php endif; ?>
+		<?php if ($d['done_at']): ?><dt>Done</dt><dd><?= e(fmt_dt($d['done_at'])) ?><?= $d['done_by_name'] ? ' by ' . e($d['done_by_name']) : '' ?></dd><?php endif; ?>
+	</dl>
+	<?php if ($canDelete): ?>
+		<form method="post" action="<?= $back ?>/delete" data-confirm="Delete this task? This cannot be undone." class="mt-sm"><?= Csrf::field() ?><button class="linklike text-red small">Delete task</button></form>
+	<?php endif; ?>
+</section>
 
-	<section class="card" id="log">
+<section class="card mt" id="log">
+	<div class="log-head">
 		<h2>Log</h2>
-		<form method="post" action="<?= $back ?>/comments" class="comment-form">
-			<?= Csrf::field() ?>
-			<textarea name="body" rows="2" placeholder="Add a comment... (you can edit or delete it for 7 days)" required data-enter-submit data-autogrow></textarea>
-			<button class="btn btn-primary btn-small">Post</button>
-		</form>
-		<?= App\View::partial('partials/activity', ['entries' => $activity, 'back' => $back . '#log']) ?>
-	</section>
-</div>
+		<div class="seg">
+			<a href="<?= $back ?>?log=all#log" class="<?= $commentsOnly ? '' : 'active' ?>">All activity</a>
+			<a href="<?= $back ?>?log=comments#log" class="<?= $commentsOnly ? 'active' : '' ?>">Comments only</a>
+		</div>
+	</div>
+	<form method="post" action="<?= $back ?>/comments" class="comment-form">
+		<?= Csrf::field() ?>
+		<textarea name="body" rows="2" placeholder="Add a comment... (you can edit or delete it for 7 days)" required data-enter-submit data-autogrow></textarea>
+		<button class="btn btn-primary btn-small">Post</button>
+	</form>
+	<?= App\View::partial('partials/activity', ['entries' => $activity, 'back' => $back . '#log']) ?>
+</section>
+
+<script src="<?= asset('assets/js/notes.js') ?>"></script>

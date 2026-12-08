@@ -148,7 +148,13 @@ $statusChip = ['open' => 'chip-blue', 'sold' => 'chip-green', 'lost' => 'chip-na
 </div>
 
 <section class="card band mt" id="log">
-	<h2>Log</h2>
+	<div class="log-head">
+		<h2>Log</h2>
+		<div class="seg">
+			<a href="/presales/<?= (int) $o['id'] ?>?log=all#log" class="<?= $commentsOnly ? '' : 'active' ?>">All activity</a>
+			<a href="/presales/<?= (int) $o['id'] ?>?log=comments#log" class="<?= $commentsOnly ? 'active' : '' ?>">Comments only</a>
+		</div>
+	</div>
 	<form method="post" action="/presales/<?= (int) $o['id'] ?>/comments" class="comment-form">
 		<?= Csrf::field() ?>
 		<textarea name="body" rows="2" placeholder="Add a note..." data-enter-submit data-autogrow></textarea>

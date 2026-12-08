@@ -146,10 +146,41 @@ final class TodoController
 	public function show(int $id): void
 	{
 		$d = $this->find($id);
+		$commentsOnly = Activity::commentsOnlyView('todo', $id);
+		$detailsDraft = $_SESSION['todo_details_draft'][$id] ?? null;
+		unset($_SESSION['todo_details_draft'][$id]);
 		View::render('tasks/show', [
-			'title' => $d['title'], 'd' => $d, 'activity' => Activity::feed('todo', $id),
+			'title' => $d['title'], 'd' => $d, 'activity' => Activity::feed('todo', $id, $commentsOnly),
+			'commentsOnly' => $commentsOnly, 'detailsDraft' => $detailsDraft,
 			'listUrl' => ($_SESSION['tasks_list'] ?? '/tasks') . '#todo-' . $id,
 		]);
+	}
+
+	/**
+	 * Save the Details text from the task page without opening Edit. If someone else changed
+	 * it since the page loaded, nothing is saved: the draft comes back beside the saved version.
+	 */
+	public function saveDetails(int $id): void
+	{
+		$d = $this->find($id);
+		$details = rtrim(str_replace("\r\n", "\n", (string) ($_POST['details'] ?? '')));
+		$details = $details === '' ? null : $details;
+		if (mb_strlen((string) $details) > 100000) {
+			flash('error', 'Details are limited to 100,000 characters.');
+			redirect('/tasks/' . $id . '#details');
+		}
+		$current = (string) ($d['details'] ?? '');
+		if ((string) ($_POST['details_seen'] ?? '') !== sha1($current) && (string) $details !== $current) {
+			$_SESSION['todo_details_draft'][$id] = (string) $details;
+			flash('error', 'Someone saved the details while you were editing. Your text is below, next to the saved version. Merge them and Save again.');
+			redirect('/tasks/' . $id . '#details');
+		}
+		if ((string) $details !== $current) {
+			Db::update('todos', $id, ['details' => $details, 'updated_at' => now_utc()]);
+			Activity::changes('todo', $id, ['details' => $d['details']], ['details' => $details], ['details' => 'Details']);
+			flash('success', 'Details saved.');
+		}
+		redirect('/tasks/' . $id . '#details');
 	}
 
 	public function comment(int $id): void

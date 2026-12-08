@@ -206,6 +206,7 @@ $r->get('/tasks/{id}/edit', [TodoController::class, 'edit']);
 $r->post('/tasks/{id}', [TodoController::class, 'update']);
 $r->post('/tasks/{id}/toggle', [TodoController::class, 'toggle']);
 $r->post('/tasks/{id}/comments', [TodoController::class, 'comment']);
+$r->post('/tasks/{id}/details', [TodoController::class, 'saveDetails']);
 $r->post('/tasks/{id}/delete', [TodoController::class, 'delete']);
 
 $r->get('/reports', [ReportController::class, 'index']);

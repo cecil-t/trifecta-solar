@@ -56,6 +56,17 @@ final class Activity
 		return $count;
 	}
 
+	/**
+	 * Which view a record's log opens on: ?log=comments or ?log=all when picked, otherwise
+	 * Comments only once someone has typed a comment, All activity until then.
+	 */
+	public static function commentsOnlyView(string $type, int $id): bool
+	{
+		$log = (string) ($_GET['log'] ?? '');
+		return $log === 'comments' || ($log !== 'all' && (bool) Db::value(
+			"SELECT 1 FROM activity_log WHERE entity_type = ? AND entity_id = ? AND kind = 'comment' AND deleted_at IS NULL LIMIT 1", [$type, $id]));
+	}
+
 	public static function feed(string $type, int $id, bool $commentsOnly = false, int $limit = 200): array
 	{
 		$sql = 'SELECT a.*, u.name AS user_name, u.initials AS user_initials

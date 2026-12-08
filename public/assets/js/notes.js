@@ -1,4 +1,4 @@
-// Project page Notes: Save is enabled only when the text changed, and leaving the page
+// Notes boxes (project Notes, task Details): Save is enabled only when the text changed, and leaving the page
 // with unsaved notes asks first. A form marked data-dirty came back from a save conflict.
 (function () {
 	const form = document.querySelector('form[data-notes]');
