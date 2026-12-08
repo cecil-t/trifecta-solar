@@ -50,7 +50,9 @@ foreach ($commissionRates as $cr) {
 	$commissionKnown = $commissionKnown || abs((float) $cr['rate'] - (float) $d['commission_rate']) < 0.000001;
 }
 // Compass (azimuth, north up) and the tilt drawn as a roof line; red past the steep threshold
-$orient = static function (?int $az, ?float $tilt, string $mount) use ($steep, $deg): string {
+// $short: the read-only arrays table already has azimuth and tilt columns, so its label is only
+// the compass direction and the roof pitch
+$orient = static function (?int $az, ?float $tilt, string $mount, bool $short = false) use ($steep, $deg): string {
 	$h = '<svg class="compass" viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><circle cx="15" cy="15" r="13"/>'
 		. '<text x="15" y="8.5">N</text>';
 	if ($az !== null && $mount !== 'tracker') {
@@ -67,10 +69,11 @@ $orient = static function (?int $az, ?float $tilt, string $mount) use ($steep, $
 		$label[] = 'tracks';
 	} else {
 		if ($az !== null) {
-			$label[] = $az . '° ' . Projects::compass($az);
+			$label[] = ($short ? '' : $az . '° ') . Projects::compass($az);
 		}
 		if ($tilt !== null) {
-			$label[] = $deg($tilt) . '° (' . $deg(12 * tan(deg2rad(min($tilt, 89)))) . '/12)';
+			$pitch = $deg(12 * tan(deg2rad(min($tilt, 89)))) . '/12';
+			$label[] = $short ? $pitch : $deg($tilt) . '° (' . $pitch . ')';
 		}
 	}
 	return $h . '<span class="pitch-label">' . e(implode(' · ', $label)) . '</span>';
@@ -464,7 +467,7 @@ $folded = [];
 									<td class="num"><?= $a['shading_pct'] !== null ? e($deg((float) $a['shading_pct'])) : '' ?></td>
 									<td class="num"><?= $st['area'] !== null ? e(App\Layout::sqft($st['area'])) : '' ?></td>
 									<td class="num"><?= $st['perimeter'] !== null ? e(App\Layout::feetUp($st['perimeter'])) : '' ?></td>
-									<td><span class="array-pitch"><?= $orient($az, $tilt, (string) $a['mount']) ?></span></td>
+									<td><span class="array-pitch"><?= $orient($az, $tilt, (string) $a['mount'], true) ?></span></td>
 								</tr>
 							<?php endforeach; ?>
 						</tbody>

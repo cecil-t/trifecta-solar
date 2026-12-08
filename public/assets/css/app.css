@@ -2061,6 +2061,14 @@ input.is-auto, select.is-auto { background: #fff7dd; border-color: #e7b84a; box-
 .layout-module { margin-bottom: .5rem; }
 .layout-module p { margin: 0; font-weight: 600; }
 .arrays-ro td { vertical-align: middle; }
+/* Ten columns: tighter cells and type so the table fits the build sheet column without scrolling */
+.arrays-ro { font-size: .875rem; }
+.band .arrays-ro th, .band .arrays-ro td { padding-left: .35rem; padding-right: .35rem; }
+.band .arrays-ro th:first-child, .band .arrays-ro td:first-child { padding-left: .6rem; }
+/* Long array names and roof materials wrap instead of widening the table (not on phones, where it scrolls) */
+@media (min-width: 761px) {
+	.arrays-ro td:nth-child(-n+3) { white-space: normal; }
+}
 .arrays-ro tr.is-steep td:nth-child(5) { color: var(--red); font-weight: 650; }
 
 /* Build sheet: the four savings tiles on one row when there is room */
