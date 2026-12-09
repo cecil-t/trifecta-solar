@@ -50,8 +50,8 @@ foreach ($commissionRates as $cr) {
 	$commissionKnown = $commissionKnown || abs((float) $cr['rate'] - (float) $d['commission_rate']) < 0.000001;
 }
 // Compass (azimuth, north up) and the tilt drawn as a roof line; red past the steep threshold
-// $short: the read-only arrays table already has azimuth and tilt columns, so its label is only
-// the compass direction and, on a roof, the whole roof pitch within a degree of the tilt
+// $short: the read-only arrays table already has azimuth and tilt columns (the tilt with its roof
+// pitch), so its label is only the compass direction
 $orient = static function (?int $az, ?float $tilt, string $mount, bool $short = false) use ($steep, $deg): string {
 	$h = '<svg class="compass" viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><circle cx="15" cy="15" r="13"/>'
 		. '<text x="15" y="8.5">N</text>';
@@ -71,10 +71,8 @@ $orient = static function (?int $az, ?float $tilt, string $mount, bool $short = 
 		if ($az !== null) {
 			$label[] = ($short ? '' : $az . '° ') . Projects::compass($az);
 		}
-		$near = $tilt !== null && $mount === 'roof' ? Projects::nearPitch($tilt) : '';
-		if ($short && $near !== '') {
-			$label[] = $near;
-		} elseif (!$short && $tilt !== null) {
+		if (!$short && $tilt !== null) {
+			$near = $mount === 'roof' ? Projects::nearPitch($tilt) : '';
 			$label[] = $deg($tilt) . '°' . ($near !== '' ? ' (' . $near . ')' : '');
 		}
 	}
@@ -465,7 +463,7 @@ $folded = [];
 									<td><?= e(Presales::MOUNTS[$a['mount']] ?? $a['mount']) ?></td>
 									<td><?= e($a['material'] ? (Projects::ROOF_MATERIALS[$a['material']] ?? $a['material']) : '') ?></td>
 									<td class="num"><?= $az !== null ? $az . '°' : '' ?></td>
-									<td class="num"><?= $tilt !== null ? e($deg($tilt)) . '°' : '' ?></td>
+									<td class="num nowrap"><?= $tilt !== null ? e($deg($tilt)) . '°' . (($near = $a['mount'] === 'roof' ? Projects::nearPitch($tilt) : '') !== '' ? ' <span class="muted">(' . e($near) . ')</span>' : '') : '' ?></td>
 									<td class="num"><?= (int) $a['panels'] ?></td>
 									<td class="num"><?= $a['shading_pct'] !== null ? e($deg((float) $a['shading_pct'])) : '' ?></td>
 									<td class="num"><?= $st['area'] !== null ? e(App\Layout::sqft($st['area'])) : '' ?></td>
