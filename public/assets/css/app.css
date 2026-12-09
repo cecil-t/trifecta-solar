@@ -598,6 +598,9 @@ h3.sub, h2.sub { font-size: .8rem; text-transform: uppercase; letter-spacing: .0
 .table-visits td { vertical-align: top; }
 .table-visits tfoot td { border-top: 2px solid var(--border); }
 .visit-edit-row td { padding: 0; white-space: normal; }
+/* a table inside an expanded row (warranty report, rebate history) keeps its own cell padding */
+.visit-edit-row .table td { padding: .35rem .6rem; }
+.visit-edit-row .table td.nowrap { white-space: nowrap; }
 .visit-edit-form { border-radius: 0; background: var(--blue-50); }
 .visit-add { display: flex; gap: .5rem; flex-wrap: wrap; align-items: flex-end; padding: .8rem 1rem .9rem; border-top: 1px solid var(--border); background: #fafbfa; border-radius: 0 0 var(--radius) var(--radius); }
 .visit-add label { font-size: .78rem; flex: 0 1 150px; }

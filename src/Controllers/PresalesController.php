@@ -458,6 +458,11 @@ final class PresalesController
 		$state = in_array($_POST['site_state'] ?? '', ['PA', 'MD', 'DE'], true) ? (string) $_POST['site_state'] : 'PA';
 		$zip = trim((string) ($_POST['site_zip'] ?? ''));
 		$before = $id ? Db::one('SELECT * FROM presales_opportunities WHERE id = ?', [$id]) : null;
+		// Once a build sheet exists the address can change but not go blank (the sheets build on it)
+		if ($id && !Presales::hasSiteAddress(['site_street' => $street, 'site_city' => $city, 'site_zip' => $zip])
+			&& Db::value('SELECT 1 FROM presales_designs WHERE opportunity_id = ?', [$id])) {
+			throw new \InvalidArgumentException('This opportunity has build sheets, so the site address can be changed but not removed: keep a street and a city or ZIP.');
+		}
 		$muni = $_POST['municipality_id'] ?? '';
 		if ($muni === 'new') {
 			$m = Municipalities::findOrCreate((string) ($_POST['new_muni_name'] ?? ''), (int) ($_POST['new_muni_county_id'] ?? 0));
