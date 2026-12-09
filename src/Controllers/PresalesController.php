@@ -157,11 +157,17 @@ final class PresalesController
 				Activity::event('presales', $id, 'From the website quote request of ' . fmt_dt($req['submitted_at'] ?? $req['created_at']));
 				Activity::event('web_request', (int) $req['id'], 'Opportunity created');
 			}
-			$designId = Designs::create($id, Designs::defaultName($id));
+			// The first build sheet opens right away when there is a site address to build on;
+			// without one the opportunity is just notes for now
+			$designId = Presales::hasSiteAddress($data) ? Designs::create($id, Designs::defaultName($id)) : null;
 		} catch (\InvalidArgumentException $e) {
 			$_SESSION['old_presales'] = $_POST;
 			flash('error', $e->getMessage());
 			redirect('/presales/new');
+		}
+		if ($designId === null) {
+			flash('info', 'Saved. Add the site address (Edit opportunity) when you have it to start a build sheet.');
+			redirect('/presales/' . $id);
 		}
 		redirect('/presales/' . $id . '/designs/' . $designId);
 	}
