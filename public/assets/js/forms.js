@@ -76,6 +76,7 @@
 			const rows = eq.querySelectorAll('.eq-row');
 			const clone = rows[rows.length - 1].cloneNode(true);
 			clone.querySelectorAll('input, select').forEach((i) => { i.value = ''; });
+			clone.querySelectorAll('.deg-ratio').forEach((r) => { r.textContent = ''; });
 			rows[rows.length - 1].after(clone);
 			renumber();
 			clone.querySelector('input').focus();
@@ -84,7 +85,7 @@
 			if (!e.target.classList.contains('eq-del')) return;
 			const rows = eq.querySelectorAll('.eq-row');
 			const row = e.target.closest('.eq-row');
-			if (rows.length > 1) { row.remove(); } else { row.querySelectorAll('input, select').forEach((i) => { i.value = ''; }); }
+			if (rows.length > 1) { row.remove(); } else { row.querySelectorAll('input, select').forEach((i) => { i.value = ''; }); row.querySelectorAll('.deg-ratio').forEach((r) => { r.textContent = ''; }); }
 			renumber();
 		});
 	});

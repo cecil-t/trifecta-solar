@@ -253,9 +253,9 @@ $tiltVal = static fn ($t) => is_numeric($t) ? rtrim(rtrim(number_format((float) 
 			<div class="eq eq-roof" data-eq="roofs">
 				<div class="eq-head"><span>Array</span><span>Mount</span><span>Roof material</span><span>Azimuth</span><span>Tilt</span><span>Panels</span><span></span></div>
 				<?php foreach ($eqRows('roofs') as $i => $r): ?>
-					<div class="eq-row">
+					<div class="eq-row" data-deg-row>
 						<input type="text" name="roofs[<?= $i ?>][name]" value="<?= e($r['name'] ?? '') ?>" placeholder="e.g. East face, Bank barn" aria-label="Array name">
-						<select name="roofs[<?= $i ?>][mount]" aria-label="Mount">
+						<select name="roofs[<?= $i ?>][mount]" aria-label="Mount" data-deg-mount>
 							<?php foreach (Presales::MOUNTS as $k => $label): ?>
 								<option value="<?= $k ?>" <?= $sel(($r['mount'] ?? '') ?: 'roof', $k) ?>><?= e($label) ?></option>
 							<?php endforeach; ?>
@@ -267,7 +267,7 @@ $tiltVal = static fn ($t) => is_numeric($t) ? rtrim(rtrim(number_format((float) 
 							<?php endforeach; ?>
 						</select>
 						<label class="eq-cell"><span class="eq-mlabel">Azimuth</span><input type="number" name="roofs[<?= $i ?>][azimuth]" value="<?= e($r['azimuth'] ?? '') ?>" min="0" max="359" placeholder="180" aria-label="Azimuth in degrees"></label>
-						<label class="eq-cell"><span class="eq-mlabel">Tilt</span><input type="text" name="roofs[<?= $i ?>][tilt]" value="<?= e($tiltVal($r['tilt'] ?? null)) ?>" placeholder="27 or 6/12" aria-label="Tilt in degrees or pitch"></label>
+						<div class="eq-cell"><span class="eq-mlabel">Tilt</span><span class="deg-step" data-deg-ratio><input type="text" name="roofs[<?= $i ?>][tilt]" value="<?= e($tiltVal($r['tilt'] ?? null)) ?>" inputmode="decimal" placeholder="27" aria-label="Tilt in degrees (a roof pitch like 6/12 turns into degrees)"><?= deg_buttons() ?></span><span class="deg-ratio"></span></div>
 						<label class="eq-cell"><span class="eq-mlabel">Panels</span><input type="number" name="roofs[<?= $i ?>][panels]" value="<?= e($r['panels'] ?? '') ?>" min="0" placeholder="0" aria-label="Panels on this array"></label>
 						<input type="hidden" name="roofs[<?= $i ?>][shading_pct]" value="<?= e($r['shading_pct'] ?? '') ?>">
 						<input type="hidden" name="roofs[<?= $i ?>][area_m2]" value="<?= e($r['area_m2'] ?? '') ?>">
@@ -277,7 +277,7 @@ $tiltVal = static fn ($t) => is_numeric($t) ? rtrim(rtrim(number_format((float) 
 				<?php endforeach; ?>
 				<button type="button" class="btn btn-ghost btn-small eq-add">+ Array</button>
 			</div>
-			<p class="hint mt-sm">Roof faces and ground arrays. Azimuth is degrees from true north (90 east, 180 south, 270 west); trackers have none. Tilt takes degrees or a roof pitch like 6/12. Panels per array should add up to the module count. Shading, area and perimeter come from the sold build sheet and are kept as they are.</p>
+			<p class="hint mt-sm">Roof faces and ground arrays. Azimuth is degrees from true north (90 east, 180 south, 270 west); trackers have none. Tilt is in degrees: step it a whole degree with the arrows or the Up and Down keys, and a roof pitch typed like 6/12 turns into degrees. Panels per array should add up to the module count. Shading, area and perimeter come from the sold build sheet and are kept as they are.</p>
 		</div>
 
 		<h3 class="sub">Inverters</h3>
@@ -371,6 +371,7 @@ $tiltVal = static fn ($t) => is_numeric($t) ? rtrim(rtrim(number_format((float) 
 	<?php endif; ?>
 <?php endif; ?>
 
+<script src="<?= asset('assets/js/degrees.js') ?>"></script>
 <script src="<?= asset('assets/js/forms.js') ?>"></script>
 <script src="<?= asset('assets/js/address.js') ?>"></script>
 <script src="<?= asset('assets/js/geo.js') ?>"></script>

@@ -112,6 +112,32 @@ final class Projects
 		return round($deg, 1);
 	}
 
+	/**
+	 * The whole roof pitch (1/12 to 24/12) within a degree of a tilt: "6/12" when it is that pitch,
+	 * "about 7/12" when near it, "flat" under 0.05 degrees, '' when no whole pitch is that close.
+	 * Same rule as degrees.js.
+	 */
+	public static function nearPitch(float $deg): string
+	{
+		if ($deg < 0.05) {
+			return 'flat';
+		}
+		$x = (int) round(12 * tan(deg2rad(min($deg, 89))));
+		$best = null;
+		$off = INF;
+		for ($n = max(1, $x - 1); $n <= min(24, $x + 1); $n++) {
+			$d = abs(rad2deg(atan($n / 12)) - $deg);
+			if ($d < $off) {
+				$best = $n;
+				$off = $d;
+			}
+		}
+		if ($best === null || $off > 1 + 1e-9) {
+			return '';
+		}
+		return ($off < 0.05 ? '' : 'about ') . $best . '/12';
+	}
+
 	/** Compass point for an azimuth in degrees (180 = S). */
 	public static function compass(int $deg): string
 	{

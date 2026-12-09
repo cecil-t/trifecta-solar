@@ -80,7 +80,7 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 						<option value="tracker">Dual-axis tracker</option>
 					</select>
 				</label>
-				<span class="tool-pitch"><label for="new-pitch">Pitch (&deg;)</label> <span class="deg-step"><input type="text" id="new-pitch" value="26.6" title="Degrees for new arrays. A roof pitch like 6/12 also works. Arrays drawn on a Google roof face take its pitch instead." inputmode="decimal" autocomplete="off"><span class="deg-btns"><button type="button" data-deg-step="1" aria-label="Up one degree" title="Up one degree (Up arrow key)" tabindex="-1">&#9650;</button><button type="button" data-deg-step="-1" aria-label="Down one degree" title="Down one degree (Down arrow key)" tabindex="-1">&#9660;</button></span></span> <span class="deg-ratio" id="new-pitch-ratio"></span></span>
+				<span class="tool-pitch"><label for="new-pitch">Tilt (&deg;)</label> <span class="deg-step" data-deg-max="75"><input type="text" id="new-pitch" value="26.6" title="Tilt in degrees for new arrays. A roof pitch like 6/12 also works and turns into degrees. Arrays drawn on a Google roof face take its tilt instead." inputmode="decimal" autocomplete="off"><?= deg_buttons() ?></span> <span class="deg-ratio" id="new-pitch-ratio"></span></span>
 			</div>
 			<div class="tool-group">
 				<button type="button" class="btn btn-small btn-secondary" id="btn-roof" title="Ask Google for the roof faces of the building in the middle of the map">Roof data</button>
@@ -154,12 +154,12 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 							</select>
 						</label>
 						<label>Shading (%) <input type="text" id="sel-shade" inputmode="decimal" placeholder="0" title="Share of a year's production lost to shade on this array"></label>
-						<div class="deg-field"><label for="sel-pitch" id="sel-pitch-label">Pitch (&deg;)</label>
-							<span class="deg-step"><input type="text" id="sel-pitch" title="Degrees. A roof pitch like 6/12 also works." inputmode="decimal" autocomplete="off"><span class="deg-btns"><button type="button" data-deg-step="1" aria-label="Up one degree" title="Up one degree (Up arrow key)" tabindex="-1">&#9650;</button><button type="button" data-deg-step="-1" aria-label="Down one degree" title="Down one degree (Down arrow key)" tabindex="-1">&#9660;</button></span></span>
+						<div class="deg-field"><label for="sel-pitch" id="sel-pitch-label">Tilt (&deg;)</label>
+							<span class="deg-step" data-deg-max="75"><input type="text" id="sel-pitch" title="Degrees. A roof pitch like 6/12 also works and turns into degrees." inputmode="decimal" autocomplete="off"><?= deg_buttons() ?></span>
 							<span class="deg-ratio" id="sel-pitch-ratio"></span>
 						</div>
 						<label>Azimuth (&deg;) <input type="text" id="sel-az" inputmode="decimal" title="The way the panels face, degrees from true north (180 = south). Turning the array changes it."></label>
-						<label class="span-2" id="sel-face-wrap" hidden>Pitch from Google roof face
+						<label class="span-2" id="sel-face-wrap" hidden>Tilt from Google roof face
 							<select id="sel-face"></select>
 						</label>
 						<p class="small muted span-2" id="sel-pitch-note"></p>
@@ -178,14 +178,14 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 				</section>
 				<section class="layout-box">
 					<h2>Measurements</h2>
-					<p class="small muted">Rounded down to the inch. Yellow ones are stretched by the roof's slope (measured up the roof); blue ones are flat (across the slope, or no slope). The slope comes from the array or Google roof face under it, or a pitch you type. Click one to move its ends or change its slope.</p>
+					<p class="small muted">Rounded down to the inch. Yellow ones are stretched by the roof's slope (measured up the roof); blue ones are flat (across the slope, or no slope). The slope comes from the array or Google roof face under it, or a slope you type. Click one to move its ends or change its slope.</p>
 					<ul class="layout-list" id="measure-list"></ul>
 					<div class="layout-fields mt-xs" id="msel" hidden>
 						<label class="span-2">Slope
 							<select id="msel-slope"></select>
 						</label>
-						<div class="span-2 deg-field" id="msel-pitch-wrap" hidden><label for="msel-pitch">Pitch up the line (&deg;)</label>
-							<span class="deg-step"><input type="text" id="msel-pitch" title="Degrees. A roof pitch like 6/12 also works." inputmode="decimal" autocomplete="off"><span class="deg-btns"><button type="button" data-deg-step="1" aria-label="Up one degree" title="Up one degree (Up arrow key)" tabindex="-1">&#9650;</button><button type="button" data-deg-step="-1" aria-label="Down one degree" title="Down one degree (Down arrow key)" tabindex="-1">&#9660;</button></span></span>
+						<div class="span-2 deg-field" id="msel-pitch-wrap" hidden><label for="msel-pitch">Slope up the line (&deg;)</label>
+							<span class="deg-step" data-deg-max="75"><input type="text" id="msel-pitch" title="Degrees. A roof pitch like 6/12 also works and turns into degrees." inputmode="decimal" autocomplete="off"><?= deg_buttons() ?></span>
 							<span class="deg-ratio" id="msel-pitch-ratio"></span>
 						</div>
 						<div class="span-2 layout-sel-actions">
@@ -210,8 +210,8 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 				<details class="layout-box layout-help">
 					<summary>Tips and shortcuts</summary>
 					<ul class="small">
-						<li><strong>Draw:</strong> click and drag a box. Started on a Google roof face, it lines up with the face and takes its pitch and direction; otherwise it lines up with the last array (or faces south). Turn it with the round handle, or Flip facing.</li>
-						<li><strong>Pitch</strong> shortens panels as seen from above (a 6/12 roof shows a 66 in panel as 59 in), so set it before judging the fit. It is in degrees: type it, or step a whole degree with the arrows or the Up and Down keys. Typing a roof pitch like 6/12 also works and turns into degrees. When the angle is within a degree of a whole roof pitch, the pitch shows under the field.</li>
+						<li><strong>Draw:</strong> click and drag a box. Started on a Google roof face, it lines up with the face and takes its tilt and direction; otherwise it lines up with the last array (or faces south). Turn it with the round handle, or Flip facing.</li>
+						<li><strong>Tilt</strong> shortens panels as seen from above (a 6/12 roof, 26.6&deg;, shows a 66 in panel as 59 in), so set it before judging the fit. It is in degrees: type it, or step a whole degree with the arrows or the Up and Down keys. A roof pitch typed like 6/12 turns into degrees. When the tilt is within a degree of a whole roof pitch, the pitch shows under the field.</li>
 						<li><strong>Pan:</strong> right-click and drag with any tool (or drag empty map with Select, or hold the space bar). <strong>Zoom:</strong> mouse wheel.</li>
 						<li><strong>Keys:</strong> V select, A draw, P panels, M measure, L hide or show labels, Esc cancel, Delete removes the selected array or measurement, arrows nudge 1 in (Shift: 1 ft), [ and ] turn it 0.5&deg; (Shift: 5&deg;), Ctrl+D duplicates, Ctrl+Z undo.</li>
 						<li><strong>Proposal view</strong> sets what the proposal's aerial shows: drag and zoom the map under the dashed frame (to show the house, barn or tree line too), then Save proposal view. Automatic view goes back to framing the arrays.</li>
@@ -222,5 +222,6 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 			</aside>
 		</div>
 	</div>
+	<script src="<?= asset('assets/js/degrees.js') ?>"></script>
 	<script src="<?= asset('assets/js/layout.js') ?>"></script>
 <?php endif; ?>

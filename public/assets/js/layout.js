@@ -116,59 +116,20 @@
 		return ft ? ft + '\' ' + (total % 12) + '"' : (total % 12) + '"';
 	};
 	const deg1 = (d) => (Math.round(d * 10) / 10) + '°';
-	const over12 = (deg) => (Math.round(12 * Math.tan(deg * RAD) * 10) / 10) + '/12';
+	// Tilt in labels: always degrees (trackers and flat arrays say so)
 	const fmtPitch = (deg, mount) => {
 		if (mount === 'tracker') {
 			return 'tracker';
 		}
-		if (deg < 0.05) {
-			return 'flat';
-		}
-		const x = 12 * Math.tan(deg * RAD);
-		const half = Math.round(x * 2) / 2;
-		if (mount !== 'ground' && Math.abs(x - half) < 0.06 && half <= 24) {
-			return half + '/12';
-		}
-		return deg1(deg);
+		return deg < 0.05 ? 'flat' : deg1(deg);
 	};
-	// "6/12" is a pitch; a plain number is degrees (no degree sign needed)
+	// Degrees, or a roof pitch typed as 6/12 (degrees.js turns it into degrees on change); 0 to 75
 	const parsePitch = (raw) => {
-		const t = String(raw).trim().toLowerCase().replace(/°|deg(rees)?/g, '').trim();
-		if (t === '') {
-			return null;
-		}
-		if (t === 'flat') {
-			return 0;
-		}
-		const m = t.match(/^(\d+(?:\.\d+)?)\s*(?:\/|:|in)\s*12$/);
-		const deg = m ? Math.atan(parseFloat(m[1]) / 12) / RAD : (/^\d+(\.\d+)?$/.test(t) ? parseFloat(t) : NaN);
-		return isFinite(deg) && deg >= 0 && deg <= 75 ? Math.round(deg * 100) / 100 : null;
+		const deg = Deg.parse(raw);
+		return deg !== null && isFinite(deg) && deg >= 0 && deg <= 75 ? Math.round(deg * 100) / 100 : null;
 	};
-	// Degrees as the pitch fields show them: one decimal at most, no degree sign
-	const fmtDeg = (deg) => String(Math.round(deg * 10) / 10);
-	// The whole roof pitch (1/12 to 24/12) within a degree of an angle, for the line under a pitch field
-	const nearPitch = (deg) => {
-		if (deg === null || !isFinite(deg)) {
-			return '';
-		}
-		if (deg < 0.05) {
-			return 'Flat';
-		}
-		const x = Math.round(12 * Math.tan(Math.min(deg, 89) * RAD));
-		let best = null;
-		let off = Infinity;
-		for (let n = Math.max(1, x - 1); n <= Math.min(24, x + 1); n++) {
-			const d = Math.abs(Math.atan(n / 12) / RAD - deg);
-			if (d < off) {
-				best = n;
-				off = d;
-			}
-		}
-		if (best === null || off > 1 + 1e-9) {
-			return '';
-		}
-		return (off < 0.05 ? '' : 'About ') + best + '/12 roof pitch';
-	};
+	const fmtDeg = Deg.fmt;
+	// "26.6° (6/12)." for hints; the roof pitch only on roofs and only within a degree
 	const pitchNote = (deg, mount) => {
 		if (mount === 'tracker' || deg === null) {
 			return '';
@@ -176,43 +137,17 @@
 		if (deg < 0.05) {
 			return 'Flat (0°).';
 		}
-		const near = mount === 'roof' ? nearPitch(deg) : '';
-		const base = deg1(deg) + (near ? ' (' + near.replace(' roof pitch', '').replace('About ', 'about ') + ')' : '') + '.';
+		const near = mount === 'roof' ? Deg.near(deg) : '';
+		const base = deg1(deg) + (near ? ' (' + near + ')' : '') + '.';
 		return mount === 'roof' && deg < 9.5 ? base + ' ' + flatWarn(deg, mount) : base;
 	};
 	// A small number on a roof is likely a pitch typed as degrees
 	const flatWarn = (deg, mount) => (mount === 'roof' && deg !== null && deg >= 0.05 && deg < 9.5
 		? fmtDeg(deg) + '° is nearly flat. For a 6 in 12 roof, type 6/12 or ' + fmtDeg(Math.atan(0.5) / RAD) + '.' : '');
-	// The roof pitch line under a pitch field (roofs only)
+	// The roof pitch line under a tilt field (roofs only)
 	const showRatio = (id, deg, mount) => {
-		$(id + '-ratio').textContent = mount === 'roof' ? nearPitch(deg) : '';
+		$(id + '-ratio').textContent = mount === 'roof' ? Deg.ratioLine(deg) : '';
 	};
-	// Up or down to the next whole degree (26.6 goes to 27 or 26), 0 to 75
-	const stepDeg = (input, dir) => {
-		if (input.disabled) {
-			return;
-		}
-		const cur = parsePitch(input.value);
-		const base = cur === null ? 0 : cur;
-		const next = dir > 0 ? Math.floor(base + 1e-6) + 1 : Math.ceil(base - 1e-6) - 1;
-		input.value = String(Math.max(0, Math.min(75, next)));
-		input.dispatchEvent(new Event('input', { bubbles: true }));
-		input.dispatchEvent(new Event('change', { bubbles: true }));
-	};
-	document.querySelectorAll('.deg-step').forEach((wrap) => {
-		const input = wrap.querySelector('input');
-		wrap.querySelectorAll('[data-deg-step]').forEach((b) => {
-			// Keep the focus where it was, so the arrow keys keep stepping the field (or nudging the array)
-			b.addEventListener('mousedown', (e) => e.preventDefault());
-			b.addEventListener('click', () => stepDeg(input, parseInt(b.dataset.degStep, 10)));
-		});
-		input.addEventListener('keydown', (e) => {
-			if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-				e.preventDefault();
-				stepDeg(input, e.key === 'ArrowUp' ? 1 : -1);
-			}
-		});
-	});
 	const setStepDisabled = (id, off) => {
 		$(id).disabled = off;
 		$(id).closest('.deg-step').querySelectorAll('button').forEach((b) => { b.disabled = off; });
@@ -459,7 +394,7 @@
 	};
 	const faceText = (i) => {
 		const s = faces()[i];
-		return '#' + (i + 1) + ' ' + over12(s.pitch) + ' (' + deg1(s.pitch) + '), facing ' + short(s.azimuth) + ' ' + Math.round(s.azimuth) + '°';
+		return '#' + (i + 1) + ' ' + deg1(s.pitch) + ', facing ' + short(s.azimuth) + ' ' + Math.round(s.azimuth) + '°';
 	};
 
 	// ---------- Measurements ----------
@@ -474,7 +409,7 @@
 		} else if (src.startsWith('face:')) {
 			const s = faces()[parseInt(src.slice(5), 10)];
 			if (s) {
-				return { pitch: s.pitch, az: s.azimuth, label: 'Google face #' + (parseInt(src.slice(5), 10) + 1) + ' (' + over12(s.pitch) + ')' };
+				return { pitch: s.pitch, az: s.azimuth, label: 'Google face #' + (parseInt(src.slice(5), 10) + 1) + ' (' + deg1(s.pitch) + ')' };
 			}
 		} else if (src === 'typed') {
 			// The slope runs along the line: measuring straight up (or down) the roof
@@ -926,7 +861,7 @@
 			const cx = pts.reduce((t, p) => t + p[0], 0) / pts.length;
 			const cy = pts.reduce((t, p) => t + p[1], 0) / pts.length;
 			const t = el('text', { x: cx, y: cy, 'font-size': fs, class: 'roof-label' + (i === S.face ? ' is-sel' : '') }, L.roof);
-			t.textContent = '#' + (i + 1) + ' ' + over12(s.pitch) + ' ' + short(s.azimuth);
+			t.textContent = '#' + (i + 1) + ' ' + deg1(s.pitch) + ' ' + short(s.azimuth);
 		});
 	};
 	const drawMeasure = (m, g, i) => {
@@ -1021,7 +956,7 @@
 	const toolHint = () => {
 		const h = {
 			select: 'Click an array or measurement to select it. Drag it to move; drag the round handle to turn. Drag empty map (or right-drag anywhere) to pan.',
-			draw: sizeOk(newMod()) ? 'Click and drag a box; it fills with panels. Start on a Google roof face to line up with it and take its pitch.' : 'Type the module length and width (right) before drawing.',
+			draw: sizeOk(newMod()) ? 'Click and drag a box; it fills with panels. Start on a Google roof face to line up with it and take its tilt.' : 'Type the module length and width (right) before drawing.',
 			panels: 'Click or drag over panels to remove them, or over empty spots beside an array to add them.',
 			measure: 'Drag from one point to the other, or click both.',
 		};
@@ -1178,7 +1113,7 @@
 			$('sel-mod-wrap').hidden = Object.keys(S.modules).length < 2;
 			fillSelect($('sel-mod'), Object.entries(S.modules).map(([k, m]) => [k, m.name]), a.mod);
 			$('sel-face-wrap').hidden = !faces().length || a.mount === 'tracker';
-			fillSelect($('sel-face'), [['', 'None (typed pitch)'], ...faces().map((f, i) => [String(i), faceText(i)])], a.face === null || a.face === undefined ? '' : String(a.face));
+			fillSelect($('sel-face'), [['', 'None (typed tilt)'], ...faces().map((f, i) => [String(i), faceText(i)])], a.face === null || a.face === undefined ? '' : String(a.face));
 			$('sel-material-wrap').hidden = a.mount !== 'roof';
 			fillSelect($('sel-material'), [['', 'Not set'], ...Object.entries(cfg.materials)], a.material || '');
 			set('sel-shade', a.shade === null || a.shade === undefined ? '' : String(a.shade));
@@ -1187,8 +1122,7 @@
 			set('sel-az', a.mount === 'tracker' ? '' : String(Math.round(a.az * 10) / 10));
 			setStepDisabled('sel-pitch', a.mount === 'tracker');
 			$('sel-az').disabled = $('sel-flip').disabled = a.mount === 'tracker';
-			$('sel-pitch-label').textContent = a.mount === 'roof' ? 'Pitch (°)' : 'Tilt (°)';
-			if ($('sel-pitch') !== active) {
+						if ($('sel-pitch') !== active) {
 				showRatio('sel-pitch', a.pitch, a.mount);
 			}
 			$('sel-pitch-note').textContent = a.mount === 'tracker' ? '' : flatWarn(a.pitch, a.mount);
@@ -1242,7 +1176,7 @@
 				sel.append(o);
 			};
 			opt('flat', 'Flat (no slope)');
-			opt('typed', 'A pitch I type (slope up the line)');
+			opt('typed', 'A slope I type (up the line)');
 			S.arrays.filter((x) => x.mount !== 'tracker').forEach((x) => opt('arr:' + x.key, 'Same as ' + x.name + ' (' + fmtPitch(x.pitch, x.mount) + ', facing ' + short(x.az) + ')'));
 			faces().forEach((s, i) => opt('face:' + i, 'Google face ' + faceText(i)));
 			sel.value = m.src && [...sel.options].some((o) => o.value === m.src) ? m.src : 'flat';
@@ -1257,13 +1191,13 @@
 		rl.replaceChildren();
 		if (S.roof) {
 			$('roof-info').textContent = 'Google: ' + buildings().map((b) => b.quality.toLowerCase() + ' quality, imagery from ' + b.date).join('; ') + '. ' + faces().length
-				+ ' roof faces. Click one to highlight it. Arrays drawn starting on a face line up with it and take its pitch.';
+				+ ' roof faces. Click one to highlight it. Arrays drawn starting on a face line up with it and take its tilt.';
 			faces().forEach((s, i) => {
 				const li = html('li', i === S.face ? 'is-sel' : '');
 				li.append(button('linklike', '#' + (i + 1), 'Highlight this face on the map', () => selectFace(i, true)),
-					html('span', 'small', ' ' + over12(s.pitch) + ' (' + deg1(s.pitch) + '), facing ' + short(s.azimuth) + ' ' + Math.round(s.azimuth) + '°, '
+					html('span', 'small', ' ' + deg1(s.pitch) + ', facing ' + short(s.azimuth) + ' ' + Math.round(s.azimuth) + '°, '
 						+ Math.round(s.area_m2 * 10.7639).toLocaleString() + ' sq ft '),
-					button('btn btn-ghost btn-small', 'Use for new arrays', 'Put this pitch in the toolbar for the next arrays you draw', () => usePitch(i)));
+					button('btn btn-ghost btn-small', 'Use for new arrays', 'Put this tilt in the toolbar for the next arrays you draw', () => usePitch(i)));
 				rl.append(li);
 			});
 		}
@@ -1275,7 +1209,7 @@
 		$('new-mount').value = 'roof';
 		$('new-pitch').closest('.tool-pitch').hidden = false;
 		showRatio('new-pitch', s.pitch, 'roof');
-		hint('New arrays: ' + pitchNote(s.pitch, 'roof') + ' (Google face #' + (i + 1) + '). To set an existing array, select it and pick the face under "Pitch from Google roof face".');
+		hint('New arrays: ' + pitchNote(s.pitch, 'roof') + ' (Google face #' + (i + 1) + '). To set an existing array, select it and pick the face under "Tilt from Google roof face".');
 	};
 	function fillSelect(sel, opts, value) {
 		if (document.activeElement === sel && sel.options.length === opts.length) {
@@ -1479,7 +1413,7 @@
 	onField('sel-pitch', (a, v) => {
 		const p = parsePitch(v);
 		if (p === null) {
-			hint('Type degrees from 0 to 75, or a roof pitch like 6/12.');
+			hint('Type the tilt in degrees from 0 to 75, or a roof pitch like 6/12.');
 			return;
 		}
 		keepCenter(a, () => {
@@ -1554,7 +1488,7 @@
 			return;
 		}
 		if (p === null) {
-			hint('Type degrees from 0 to 75, or a roof pitch like 6/12.');
+			hint('Type the tilt in degrees from 0 to 75, or a roof pitch like 6/12.');
 			return;
 		}
 		m.src = 'typed';
@@ -1575,7 +1509,7 @@
 			$('new-pitch').value = fmtDeg(p);
 		}
 		showRatio('new-pitch', p, mount);
-		hint(p === null ? 'Type degrees from 0 to 75, or a roof pitch like 6/12.' : 'New arrays: ' + pitchNote(p, mount) + ' Arrays started on a Google roof face take its pitch instead.');
+		hint(p === null ? 'Type the tilt in degrees from 0 to 75, or a roof pitch like 6/12.' : 'New arrays: ' + pitchNote(p, mount) + ' Arrays started on a Google roof face take its tilt instead.');
 	});
 
 	const syncModuleFields = () => {

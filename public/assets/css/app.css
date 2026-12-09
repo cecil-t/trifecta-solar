@@ -1597,7 +1597,7 @@ a[href^="tel:"] { white-space: nowrap; }
 .pl-total > span:first-child { color: var(--muted); font-weight: 600; }
 .content-flags { margin-top: .6rem; padding-top: .5rem; border-top: 1px solid var(--border); }
 
-.eq-arrays .eq-head, .eq-arrays .eq-row { grid-template-columns: minmax(90px, 1fr) 80px 142px 64px 54px 52px 52px 206px 32px; }
+.eq-arrays .eq-head, .eq-arrays .eq-row { grid-template-columns: minmax(90px, 1fr) 80px 142px 64px 78px 52px 52px 206px 32px; }
 .eq-arrays .eq-row > .array-shade-note { grid-column: 1 / -1; font-size: .82rem; padding-top: .3rem; padding-bottom: .3rem; }
 .array-pitch { gap: .25rem; }
 .compass { flex-shrink: 0; }
@@ -1820,7 +1820,7 @@ a[href^="tel:"] { white-space: nowrap; }
 	.eq-arrays .eq-row > input[name$="[panels]"] { grid-column: 3 / 5; }
 	.eq-arrays .eq-row > .array-pitch { grid-column: 2 / 5; }
 	.eq-arrays .eq-row > .array-shade-note { grid-column: 1 / -1; }
-	.eq-arrays .eq-row > .array-tilt, .eq-arrays .eq-row > .array-shade { grid-column: auto; }
+	.eq-arrays .eq-row > .array-tilt-step, .eq-arrays .eq-row > .array-shade { grid-column: auto; }
 }
 .spec-fields { display: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: .75rem 1rem; padding: .8rem; border: 1px dashed var(--border); border-radius: var(--radius-sm); }
 .project-form:has(.spec-mode:checked):has(select[name=category] option[value=modules]:checked) .spec-mod,
@@ -1985,7 +1985,11 @@ input.is-auto, select.is-auto { background: #fff7dd; border-color: #e7b84a; box-
 .deg-btns button:first-child { border-top-right-radius: 6px; }
 .deg-btns button:last-child { border-top: 0; border-bottom-right-radius: 6px; }
 .deg-btns button:hover:not(:disabled) { background: var(--blue-50); color: var(--blue); }
-.deg-btns button:disabled { cursor: default; opacity: .45; }
+.deg-btns button:disabled, .deg-step:has(input:disabled, input[readonly]) .deg-btns button { cursor: default; opacity: .45; pointer-events: none; }
+.deg-step.array-tilt-step, .eq-cell .deg-step { display: flex; }
+.deg-step.array-tilt-step input, .eq-cell .deg-step input { width: 100%; }
+.eq-cell .deg-ratio { display: block; margin-top: .1rem; font-size: .72rem; white-space: nowrap; }
+.eq-row[data-deg-row] { align-items: start; }
 .deg-field { display: flex; flex-direction: column; gap: .15rem; }
 .deg-field .deg-step { display: flex; }
 .deg-field .deg-step input { width: 100%; }

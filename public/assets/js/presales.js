@@ -271,7 +271,11 @@
 		const parts = [];
 		if (mount === 'tracker') parts.push('tracks');
 		if (az !== null) parts.push(Math.round(az) + '° ' + COMPASS[Math.round(az / 22.5) % 16]);
-		if (tilt !== null) parts.push(r1(tilt) + '° (' + r1(12 * Math.tan(Math.min(tilt, 89) * Math.PI / 180)) + '/12)');
+		if (tilt !== null) {
+			// The whole roof pitch within a degree, on roofs only (degrees.js)
+			const near = mount === 'roof' && window.Deg ? window.Deg.near(tilt) : '';
+			parts.push(r1(tilt) + '°' + (near ? ' (' + near + ')' : ''));
+		}
 		label.textContent = parts.join(' · ');
 		wrap.append(compass, pitch, label);
 	}

@@ -51,7 +51,7 @@ foreach ($commissionRates as $cr) {
 }
 // Compass (azimuth, north up) and the tilt drawn as a roof line; red past the steep threshold
 // $short: the read-only arrays table already has azimuth and tilt columns, so its label is only
-// the compass direction and the roof pitch
+// the compass direction and, on a roof, the whole roof pitch within a degree of the tilt
 $orient = static function (?int $az, ?float $tilt, string $mount, bool $short = false) use ($steep, $deg): string {
 	$h = '<svg class="compass" viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><circle cx="15" cy="15" r="13"/>'
 		. '<text x="15" y="8.5">N</text>';
@@ -71,9 +71,11 @@ $orient = static function (?int $az, ?float $tilt, string $mount, bool $short = 
 		if ($az !== null) {
 			$label[] = ($short ? '' : $az . '° ') . Projects::compass($az);
 		}
-		if ($tilt !== null) {
-			$pitch = $deg(12 * tan(deg2rad(min($tilt, 89)))) . '/12';
-			$label[] = $short ? $pitch : $deg($tilt) . '° (' . $pitch . ')';
+		$near = $tilt !== null && $mount === 'roof' ? Projects::nearPitch($tilt) : '';
+		if ($short && $near !== '') {
+			$label[] = $near;
+		} elseif (!$short && $tilt !== null) {
+			$label[] = $deg($tilt) . '°' . ($near !== '' ? ' (' . $near . ')' : '');
 		}
 	}
 	return $h . '<span class="pitch-label">' . e(implode(' · ', $label)) . '</span>';
@@ -502,7 +504,7 @@ $folded = [];
 							<?php endforeach; ?>
 						</select>
 						<input type="<?= $drawn ? 'text' : 'number' ?>" name="arrays[<?= $i ?>][azimuth]" value="<?= e($a['azimuth'] ?? '') ?>" <?= $drawn ? '' : 'min="0" max="359"' ?> placeholder="180" aria-label="Azimuth in degrees" class="array-fixed-only array-az" <?= $ro ?>>
-						<input type="text" name="arrays[<?= $i ?>][tilt]" value="<?= e($tilt === null ? '' : $deg($tilt)) ?>" placeholder="6/12" aria-label="Tilt in degrees or pitch" class="array-fixed-only array-tilt" <?= $ro ?>>
+						<span class="deg-step array-tilt-step"><input type="text" name="arrays[<?= $i ?>][tilt]" value="<?= e($tilt === null ? '' : $deg($tilt)) ?>" inputmode="decimal" placeholder="27" aria-label="Tilt in degrees (a roof pitch like 6/12 turns into degrees)" class="array-fixed-only array-tilt" <?= $ro ?>><?= deg_buttons() ?></span>
 						<input type="<?= $drawn ? 'text' : 'number' ?>" name="arrays[<?= $i ?>][panels]" value="<?= e($a['panels'] ?? '') ?>" <?= $drawn ? '' : 'min="0"' ?> placeholder="0" aria-label="Panels on this array" <?= $ro ?>>
 						<input type="text" name="arrays[<?= $i ?>][shading_pct]" value="<?= e(isset($a['shading_pct']) && $a['shading_pct'] !== null && $a['shading_pct'] !== '' ? rtrim(rtrim(number_format((float) $a['shading_pct'], 1, '.', ''), '0'), '.') : '') ?>" inputmode="decimal" placeholder="0" aria-label="Shading loss in percent" class="array-shade">
 						<span class="array-pitch"><?= $orient($az, $tilt, (string) ($a['mount'] ?? 'roof')) ?></span>
@@ -516,7 +518,7 @@ $folded = [];
 				<button type="button" class="btn btn-ghost btn-small row-add">+ Array</button>
 			</div>
 			<?php endif; ?>
-			<p class="hint mt-xs">Azimuth is degrees from true north (180 = south). Tilt takes degrees or a roof pitch like 6/12; over <?= e($deg($steep)) ?>° shows red. Trackers have no fixed tilt or azimuth. Shading is the share of a year's production lost to shade on that array (0 = none); it's a judgment, so note how it was made. <span class="text-red" id="panels-mismatch" <?= $calc['panels_mismatch'] ? '' : 'hidden' ?>>Panels on arrays don't match the module count.</span></p>
+			<p class="hint mt-xs">Azimuth is degrees from true north (180 = south). Tilt is in degrees: step it a whole degree with the arrows or the Up and Down keys, and a roof pitch typed like 6/12 turns into degrees. Over <?= e($deg($steep)) ?>° shows red. Trackers have no fixed tilt or azimuth. Shading is the share of a year's production lost to shade on that array (0 = none); it's a judgment, so note how it was made. <span class="text-red" id="panels-mismatch" <?= $calc['panels_mismatch'] ? '' : 'hidden' ?>>Panels on arrays don't match the module count.</span></p>
 		</section>
 
 		<?= App\View::partial('presales/_production', ['o' => $o, 'd' => $d, 'prodIn' => $prodIn, 'prod' => $prod, 'base' => $base, 'foldBtn' => $foldBtn]) ?>
@@ -815,5 +817,6 @@ $folded = [];
 	</div>
 </form>
 <script src="<?= asset('assets/js/combobox.js') ?>"></script>
+<script src="<?= asset('assets/js/degrees.js') ?>"></script>
 <script src="<?= asset('assets/js/presales.js') ?>"></script>
 <script src="<?= asset('assets/js/pdf-download.js') ?>"></script>
