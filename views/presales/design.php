@@ -491,7 +491,7 @@ $prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 									<td class="num"><?= $az !== null ? $az . '°' : '' ?></td>
 									<td class="num"><?= $tilt !== null ? e($deg($tilt)) . '°' : '' ?></td>
 									<td class="num"><?= (int) $a['panels'] ?></td>
-									<td class="num"><?= $a['shading_pct'] !== null ? e($deg((float) $a['shading_pct'])) : '' ?></td>
+									<td class="num"><?php if (($a['tree_shading_pct'] ?? null) !== null || $a['shading_pct'] !== null): $tr = $a['tree_shading_pct'] ?? null; $parts = App\Production::shadeParts($tr, $a['shading_pct']); ?><span title="<?= e(App\Production::shadeLayers($tr, $a['shading_pct'])) ?>"><?= e($deg(App\Production::shadeTotal($tr, $a['shading_pct']))) ?></span><?= $parts !== '' ? '<div class="small muted nowrap">' . e($parts) . '</div>' : ($tr !== null ? '<div class="small muted nowrap">trees</div>' : '') ?><?php endif; ?></td>
 									<td class="num"><?= $st['area'] !== null ? e(App\Layout::sqft($st['area'])) : '' ?></td>
 									<td class="num"><?= $st['perimeter'] !== null ? e(App\Layout::feetUp($st['perimeter'])) : '' ?></td>
 									<td><span class="array-pitch"><?= $orient($az, $tilt, (string) $a['mount']) ?></span></td>
@@ -503,6 +503,8 @@ $prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 						</tbody>
 					</table>
 				</div>
+				<?php $anyTree = (bool) array_filter($arrays, static fn ($x) => ($x['tree_shading_pct'] ?? null) !== null); ?>
+				<p class="hint mt-xs">Shade % is <?= $anyTree ? 'the trees\' modeled shading plus the typed shading' : 'the typed shading' ?>, on top of about 3% for general shading inside the <?= e(rtrim(rtrim(number_format(Presales::num('production_other_loss'), 1), '0'), '.')) ?>% standard losses.<?= $anyTree ? ' ' . e(App\Layout::treeMethod($layoutData)) : '' ?></p>
 			<?php else: ?>
 			<?php if ($nDrawn && $nDrawn < count($arrays)): ?>
 				<p class="hint text-red mb-xs">Both drawn and typed arrays count toward the panels. Remove any typed array the drawing replaces.</p>

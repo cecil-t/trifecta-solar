@@ -123,7 +123,7 @@ final class YieldEstimate
 			$run = null;
 			$lines = Designs::lines((int) $d['id']);
 			$arrays = Designs::arrays((int) $d['id']);
-			$in = Production::inputs($o, $lines, $arrays, Designs::calc($d, $lines, $arrays));
+			$in = Production::inputs($o, $lines, $arrays, Designs::calc($d, $lines, $arrays), $d);
 			$file = $in['missing'] ? null : SolarResource::forPoint($lat, $lon);
 			if ($file && $file['ok']) {
 				// Kept by the inputs' key, so the same build sheet isn't run again on every visit

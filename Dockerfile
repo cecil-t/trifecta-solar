@@ -15,6 +15,8 @@ RUN a2enmod headers \
 # bind-mounts the repo over /var/www/app. bin/sam.py runs it; App\Sam calls that script.
 # To upgrade: change the versions and hashes here, then rebuild.
 ARG PYSAM_VERSION=8.0.0
+# NumPy for the site layout's tree shading (bin/shade.py), in the same venv
+ARG NUMPY_VERSION=2.5.5
 ARG SAM_LIBRARY_TAG=2026.7.3.r0.ssc.308
 ARG SAM_MODULES_SHA256=a28cf8956a839ed98bb941809b439e4907f5b4c237bd9299bc123fb502c29aff
 ARG SAM_INVERTERS_SHA256=0c1b2188415dad6928f91f1a4c9a820dadc80962549f903d57d9282ba3753760
@@ -22,7 +24,7 @@ RUN apt-get update \
 	&& apt-get install -y --no-install-recommends python3 python3-venv \
 	&& rm -rf /var/lib/apt/lists/* \
 	&& python3 -m venv /opt/sam \
-	&& /opt/sam/bin/pip install --no-cache-dir "nlr-pysam==${PYSAM_VERSION}" \
+	&& /opt/sam/bin/pip install --no-cache-dir "nlr-pysam==${PYSAM_VERSION}" "numpy==${NUMPY_VERSION}" \
 	&& mkdir -p /opt/sam/lib \
 	&& curl -fsSL -o /opt/sam/lib/cec_modules.csv "https://raw.githubusercontent.com/NatLabRockies/SAM/${SAM_LIBRARY_TAG}/deploy/libraries/CEC%20Modules.csv" \
 	&& curl -fsSL -o /opt/sam/lib/cec_inverters.csv "https://raw.githubusercontent.com/NatLabRockies/SAM/${SAM_LIBRARY_TAG}/deploy/libraries/CEC%20Inverters.csv" \

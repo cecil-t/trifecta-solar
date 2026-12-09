@@ -93,7 +93,7 @@ final class Proposal
 		$arrays = Designs::arrays((int) $d['id']);
 		$calc = Designs::calc($d, $lines, $arrays);
 		$prod = Production::saved($d);
-		$prodIn = Production::inputs($o, $lines, $arrays, $calc);
+		$prodIn = Production::inputs($o, $lines, $arrays, $calc, $d);
 		$savings = Savings::forDesign($o, $d, $lines, $calc);
 		$model = $savings['model'];
 		$other = $model === 'detailed' ? 'pvwatts' : 'detailed';

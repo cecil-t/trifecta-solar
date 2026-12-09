@@ -65,6 +65,7 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 				<button type="button" class="tool" data-tool="draw" aria-pressed="false" title="Click and drag a box; it fills with panels as it grows. On a Google roof face it lines up with that face. (A)">Draw array</button>
 				<button type="button" class="tool" data-tool="panels" aria-pressed="false" title="Click or drag over panels to remove them, or over empty spots next to an array to add them. (P)">Add / remove panels</button>
 				<button type="button" class="tool" data-tool="measure" aria-pressed="false" title="Drag from one point to another (or click both). Measures along the roof's slope, rounded down to the inch. (M)">Measure</button>
+				<button type="button" class="tool" data-tool="tree" aria-pressed="false" title="Click the map to add a tree, then set its kind, height and width. Its shading on the arrays is modeled when you save. (T)">Add tree</button>
 			</div>
 			<div class="tool-group tool-new">
 				<span class="small muted">New arrays</span>
@@ -90,6 +91,7 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 				<button type="button" class="btn btn-small btn-secondary" id="btn-roof" title="Ask Google for the roof faces of the building in the middle of the map">Roof data</button>
 				<button type="button" class="btn btn-small btn-ghost" id="btn-roof-toggle" title="Show or hide Google's roof faces on the map" hidden>Hide faces</button>
 				<button type="button" class="btn btn-small btn-ghost" id="btn-labels" aria-pressed="false" title="Show or hide the array names on the map (L). Only changes what you see here.">Hide labels</button>
+				<button type="button" class="btn btn-small btn-ghost" id="btn-shadows" aria-pressed="false" title="Show the trees' shadows and the shaded panels at a date and time (starts at the winter solstice)">Shadows</button>
 				<button type="button" class="btn btn-small btn-secondary" id="btn-pview" title="Choose what the proposal's aerial shows: move and zoom the map under a frame the shape of the proposal's picture">Proposal view</button>
 				<button type="button" class="btn btn-small btn-ghost" id="btn-undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
 				<button type="button" class="btn btn-small btn-ghost" id="btn-redo" title="Redo (Ctrl+Y)" disabled>Redo</button>
@@ -105,12 +107,25 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 						<g id="layer-base"></g>
 						<g id="layer-tiles"></g>
 						<g id="layer-roof"></g>
+						<g id="layer-shadows"></g>
 						<g id="layer-arrays"></g>
+						<g id="layer-trees"></g>
 						<g id="layer-measures"></g>
 						<g id="layer-draft"></g>
 						<g id="layer-handles"></g>
 					</svg>
 					<div class="pview-frame" id="pview-frame" hidden></div>
+					<div class="shadow-bar" id="shadow-bar" hidden>
+						<label class="small">Date <input type="date" id="shadow-date"></label>
+						<span class="shadow-times">
+							<button type="button" class="btn btn-small btn-ghost" data-shadow-time="540">9 AM</button>
+							<button type="button" class="btn btn-small btn-ghost" data-shadow-time="720">Noon</button>
+							<button type="button" class="btn btn-small btn-ghost" data-shadow-time="900">3 PM</button>
+						</span>
+						<label class="small shadow-slider"><span class="sr-only">Time of day</span><input type="range" id="shadow-time" min="300" max="1200" step="15"></label>
+						<span class="small" id="shadow-note" role="status"></span>
+						<button type="button" class="btn btn-small btn-ghost" id="shadow-close">Close</button>
+					</div>
 					<div class="pview-bar" id="pview-bar" hidden>
 						<span class="small" id="pview-note">Move and zoom the map so the dashed frame shows what the proposal should show.</span>
 						<span class="pview-actions">
@@ -157,7 +172,7 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 								<option value="landscape">Landscape</option>
 							</select>
 						</label>
-						<label>Shading (%) <input type="text" id="sel-shade" inputmode="decimal" placeholder="0" title="Share of a year's production lost to shade on this array"></label>
+						<label>Shading (%) <input type="text" id="sel-shade" inputmode="decimal" placeholder="0" title="Typed shading: anything not drawn (a chimney, a neighbor's house), on top of the trees' modeled shading"></label>
 						<div class="deg-field"><label for="sel-pitch" id="sel-pitch-label">Tilt (&deg;)</label>
 							<span class="deg-step" data-deg-max="75"><input type="text" id="sel-pitch" title="Degrees. A roof pitch like 6/12 also works and turns into degrees." inputmode="decimal" autocomplete="off"><?= deg_buttons() ?></span>
 							<span class="deg-ratio" id="sel-pitch-ratio"></span>
@@ -167,6 +182,10 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 							<select id="sel-face"></select>
 						</label>
 						<p class="small muted span-2" id="sel-pitch-note"></p>
+						<div class="deg-field"><label for="sel-height" id="sel-height-label">Lowest edge (ft)</label>
+							<span class="deg-step" data-deg-plain data-deg-max="150"><input type="text" id="sel-height" inputmode="decimal" autocomplete="off" title="Height of the array's lowest edge above the ground, measured or estimated (a tracker: its center). Trees shade by how much taller they are."><?= deg_buttons() ?></span>
+						</div>
+						<p class="small span-2 shade-layers" id="sel-shade-layers"></p>
 						<label class="span-2">Shading note <input type="text" id="sel-shade-note" maxlength="200" placeholder="How it was judged: trees, chimney, Solar API, site visit"></label>
 						<p class="small span-2" id="sel-stats"></p>
 						<div class="span-2 layout-sel-actions">
@@ -179,6 +198,29 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 				<section class="layout-box">
 					<h2>Arrays</h2>
 					<ul class="layout-list" id="array-list"></ul>
+				</section>
+				<section class="layout-box" id="tree-box">
+					<h2>Trees</h2>
+					<ul class="layout-list" id="tree-list"></ul>
+					<div class="layout-fields mt-xs" id="tsel" hidden>
+						<label class="span-2">Kind
+							<select id="tsel-kind">
+								<?php foreach (App\Layout::TREE_KINDS as $k => $label): ?>
+									<option value="<?= e($k) ?>"><?= e($label) ?></option>
+								<?php endforeach; ?>
+							</select>
+						</label>
+						<div class="deg-field span-2"><label for="tsel-h">Height (ft)</label>
+							<span class="deg-step" data-deg-plain data-deg-size="5" data-deg-min="5" data-deg-max="195"><input type="text" id="tsel-h" inputmode="decimal" autocomplete="off" title="Top of the tree above the ground. The arrows step 5 ft."><?= deg_buttons() ?></span>
+						</div>
+						<label>Width E-W (ft) <input type="text" id="tsel-wx" inputmode="decimal" title="Crown width east to west (or drag the side handles)"></label>
+						<label>Width N-S (ft) <input type="text" id="tsel-wy" inputmode="decimal" title="Crown width north to south (or drag the top and bottom handles)"></label>
+						<p class="small muted span-2" id="tsel-note"></p>
+						<div class="span-2 layout-sel-actions">
+							<button type="button" class="btn btn-small btn-secondary" id="tsel-copy" title="Duplicate (Ctrl+D)">Duplicate</button>
+							<button type="button" class="btn btn-small btn-ghost" id="tsel-delete">Delete tree</button>
+						</div>
+					</div>
 				</section>
 				<section class="layout-box">
 					<h2>Measurements</h2>
@@ -219,6 +261,7 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 						<li><strong>Pan:</strong> right-click and drag with any tool (or drag empty map with Select, or hold the space bar). <strong>Zoom:</strong> mouse wheel.</li>
 						<li><strong>Keys:</strong> V select, A draw, P panels, M measure, L hide or show labels, Esc cancel, Delete removes the selected array or measurement, arrows nudge 1 in (Shift: 1 ft), [ and ] turn it 0.5&deg; (Shift: 5&deg;), Ctrl+D duplicates, Ctrl+Z undo.</li>
 						<li><strong>Proposal view</strong> sets what the proposal's aerial shows: drag and zoom the map under the dashed frame (to show the house, barn or tree line too), then Save proposal view. Automatic view goes back to framing the arrays.</li>
+						<li><strong>Trees:</strong> Add tree, then click the map. Drag a tree to move it and its handles to stretch it east-west or north-south; set its kind and height on the right. Duplicate (Ctrl+D) copies it. Saving models each array's shading from the trees hour by hour; Shadows shows them at a date and time (starting at the winter solstice). Set each array's lowest edge height so the trees are measured against it.</li>
 						<li><strong>Trackers</strong> are drawn flat, with a dashed red circle for the space the table sweeps as it turns.</li>
 						<li>Satellite photos aren't perfect: tall roofs lean a little, and roof edges include the gutter and overhang.</li>
 					</ul>

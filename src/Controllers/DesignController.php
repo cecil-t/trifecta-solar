@@ -34,7 +34,7 @@ final class DesignController
 		}
 		$calc = Designs::calc($d, $lines, $arrays, $trench);
 		$depositClass = Presales::depositClass($o['customer_type'], (bool) $o['is_agricultural']);
-		$prodIn = Production::inputs($o, $lines, $arrays, $calc);
+		$prodIn = Production::inputs($o, $lines, $arrays, $calc, $d);
 		$saved = Designs::calc($d, Designs::lines($id), Designs::arrays($id));
 		$project = $o['project_id'] ? Db::one('SELECT id, project_number, name FROM projects WHERE id = ?', [(int) $o['project_id']]) : null;
 		// Opened from its project (?from=project): the back link returns to the project, and keeps doing
@@ -150,7 +150,7 @@ final class DesignController
 		[$o, $d] = $this->find($id, $designId);
 		$lines = Designs::lines($designId);
 		$arrays = Designs::arrays($designId);
-		$in = Production::inputs($o, $lines, $arrays, Designs::calc($d, $lines, $arrays));
+		$in = Production::inputs($o, $lines, $arrays, Designs::calc($d, $lines, $arrays), $d);
 		$back = '/presales/' . $id . '/designs/' . $designId . '#sec-production';
 		if ($in['missing']) {
 			flash('error', 'Saved, but production can\'t run yet. Still needed: ' . implode(' ', $in['missing']));
@@ -233,7 +233,7 @@ final class DesignController
 		$calc = Designs::calc($merged, $lines, $arrays, $trench);
 		$flags = self::flags($lines, $merged, $calc);
 		$depositOptions = Presales::depositOptions(Presales::depositClass($o['customer_type'], (bool) $o['is_agricultural']), $calc['dc_kw']);
-		$prod = Production::inputs($o, $lines, $arrays, $calc);
+		$prod = Production::inputs($o, $lines, $arrays, $calc, $d);
 		echo json_encode(self::payload($calc, $flags, $lines, $depositOptions, $merged) + ['production' => [
 			'missing' => $prod['missing'], 'stale' => !empty($d['production_json']) && $prod['key'] !== $d['production_key'],
 		]]);

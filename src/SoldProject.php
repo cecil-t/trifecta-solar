@@ -85,6 +85,7 @@ final class SoldProject
 				'tilt' => $mount === 'tracker' || $a['tilt'] === null ? null : (float) $a['tilt'],
 				'panels' => $a['panels'] !== null ? (int) $a['panels'] : null,
 				'shading_pct' => $a['shading_pct'] !== null ? (float) $a['shading_pct'] : null,
+				'tree_shading_pct' => isset($a['tree_shading_pct']) && $a['tree_shading_pct'] !== null ? (float) $a['tree_shading_pct'] : null,
 				'area_m2' => $stats['rows'][$i]['area'] ?? null, 'perimeter_m' => $stats['rows'][$i]['perimeter'] ?? null,
 			];
 		}
@@ -193,7 +194,7 @@ final class SoldProject
 			? array_map(static fn ($v) => round((float) $v), $prod[$model]['monthly_kwh']) : null;
 		if (!$prod) {
 			$warnings[] = 'No production estimate on the build sheet, so the project gets no estimated kWh.';
-		} elseif (($d['production_key'] ?? '') !== '' && Production::inputs($o, $lines, $arrays, $calc)['key'] !== $d['production_key']) {
+		} elseif (($d['production_key'] ?? '') !== '' && Production::inputs($o, $lines, $arrays, $calc, $d)['key'] !== $d['production_key']) {
 			$warnings[] = 'The production estimate is older than the build sheet\'s last changes.';
 		}
 

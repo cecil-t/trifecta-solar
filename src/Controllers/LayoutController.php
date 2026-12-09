@@ -62,6 +62,9 @@ final class LayoutController
 			'pviewUrl' => $base . '/layout/view',
 			'yieldUrl' => $base . '/layout/yield',
 			'aspect' => Layout::PROPOSAL_ASPECT,
+			// Trees: the standard losses' size, bare-branch shade, default array heights (meters), leaf-off months
+			'shade' => ['other' => Presales::num('production_other_loss'), 'bare' => Presales::num('production_bare_branch_pct'),
+				'heights' => Layout::DEFAULT_HEIGHT, 'leafOff' => Layout::LEAF_OFF],
 			'placeholder' => !GoogleMaps::configured(),
 			'locked' => SoldProject::locked($o, $d),
 		];
@@ -74,6 +77,43 @@ final class LayoutController
 			'backProject' => ($_GET['from'] ?? '') === 'project' && $o['project_id']
 				? Db::one('SELECT id, project_number, name FROM projects WHERE id = ?', [(int) $o['project_id']]) : null,
 		], 'layout');
+	}
+
+	/**
+	 * Each array's tree shading onto the layout (arrays' "tree", percent), calculated with SAM's
+	 * weather year when the trees, the arrays or the bare-branch setting changed since the last
+	 * save, else carried over. Returns a problem to show, or null.
+	 */
+	private static function treeShading(array $o, array &$layout, ?array $before): ?string
+	{
+		$geo = Layout::shadeGeometry($layout);
+		if (!$geo) {
+			unset($layout['tree_calc']);
+			return null;
+		}
+		$lat = $o['site_lat'] !== null ? (float) $o['site_lat'] : (float) $layout['origin']['lat'];
+		$lon = $o['site_lon'] !== null ? (float) $o['site_lon'] : (float) $layout['origin']['lon'];
+		$key = substr(sha1(json_encode([$geo, Layout::shadeSettings(), round($lat, 4), round($lon, 4)])), 0, 16);
+		$old = $before['tree_calc'] ?? null;
+		if (is_array($old) && ($old['key'] ?? '') === $key) {
+			$pct = (array) $old['pct'];
+		} else {
+			$r = Layout::treeShading($layout, $lat, $lon);
+			if (!$r['ok']) {
+				foreach ($layout['arrays'] as &$a) {
+					$a['tree'] = null;
+				}
+				unset($a, $layout['tree_calc']);
+				return 'Tree shading could not be calculated: ' . $r['error'];
+			}
+			$pct = $r['pct'];
+		}
+		$layout['tree_calc'] = ['key' => $key, 'pct' => $pct, 'at' => now_utc()];
+		foreach ($layout['arrays'] as &$a) {
+			$a['tree'] = $pct[$a['key']] ?? null;
+		}
+		unset($a);
+		return null;
 	}
 
 	public function save(int $id, int $designId): void
@@ -90,6 +130,7 @@ final class LayoutController
 			redirect($base . '/layout');
 		}
 		$before = Layout::decode($d['layout_json']);
+		$treeNote = self::treeShading($o, $layout, $before);
 		$changes = Db::transaction(static function () use ($d, $layout): array {
 			Db::update('presales_designs', (int) $d['id'], ['layout_json' => json_encode($layout), 'layout_at' => now_utc(), 'layout_by' => Auth::id()]);
 			$changes = Layout::syncArrays($d, $layout);
@@ -109,6 +150,9 @@ final class LayoutController
 		Activity::event('presales', $id, 'Site layout for "' . $d['name'] . '" ' . $what . ': ' . $n . ' panels on ' . count($layout['arrays']) . ' '
 			. (count($layout['arrays']) === 1 ? 'array' : 'arrays') . ($changes ? '; ' . implode(', ', $changes) : ''));
 		flash('success', 'Layout saved: ' . $n . ' panels.' . ($changes ? ' Build sheet updated (' . implode(', ', $changes) . ').' : ''));
+		if ($treeNote !== null) {
+			flash('error', $treeNote);
+		}
 		redirect(($_POST['then'] ?? '') === 'sheet' ? $base . '#sec-arrays' : $base . '/layout');
 	}
 

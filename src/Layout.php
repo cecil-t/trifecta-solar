@@ -19,6 +19,12 @@ final class Layout
 	public const MAX_ARRAYS = 60;
 	public const MAX_PANELS = 20000;
 	public const MAX_MEASURES = 100;
+	public const MAX_TREES = 100;
+	public const TREE_KINDS = ['deciduous' => 'Deciduous', 'evergreen' => 'Evergreen'];
+	/** An array's height when none is typed (meters): a roof's lowest edge about a one-story eave, a ground mount's about 3 ft, a tracker's center about 8 ft. */
+	public const DEFAULT_HEIGHT = ['roof' => 3.048, 'ground' => 0.9144, 'tracker' => 2.4384];
+	/** Months deciduous trees are bare (November through March). */
+	public const LEAF_OFF = [11, 12, 1, 2, 3];
 	private const EARTH = 156543.03392804097;   // meters per pixel at zoom 0 on the equator (256 px tiles)
 	/** Width over height of the proposal's aerial box (7.3 by 3.1 in); the layout page's proposal view frame uses it too. */
 	public const PROPOSAL_ASPECT = 7.3 / 3.1;
@@ -242,6 +248,8 @@ final class Layout
 				'material' => array_key_exists((string) ($a['material'] ?? ''), Projects::ROOF_MATERIALS) ? (string) $a['material'] : null,
 				'shade' => isset($a['shade']) && $a['shade'] !== null && $a['shade'] !== '' ? round($num($a['shade'], 0, 90, 'shading (0 to 90%)'), 1) : null,
 				'shade_note' => mb_substr(trim((string) ($a['shade_note'] ?? '')), 0, 200) ?: null,
+				// Height above the ground: the lowest edge (a tracker: its center); null uses DEFAULT_HEIGHT
+				'h' => isset($a['h']) && $a['h'] !== null && $a['h'] !== '' ? round($num($a['h'], 0, 60, 'array height'), 3) : null,
 				'cells' => array_values($cells),
 			];
 		}
@@ -264,6 +272,27 @@ final class Layout
 			if (($m['show'] ?? false) === true) {   // drawn on the proposal's aerial
 				$out['measures'][array_key_last($out['measures'])]['show'] = true;
 			}
+		}
+		$out['trees'] = [];
+		$treeKeys = [];
+		foreach (array_slice((array) ($in['trees'] ?? []), 0, self::MAX_TREES) as $t) {
+			if (!is_array($t)) {
+				continue;
+			}
+			$key = (string) ($t['key'] ?? '');
+			if (!preg_match('/^[a-z0-9]{1,16}$/', $key) || isset($treeKeys[$key])) {
+				throw new \InvalidArgumentException('The layout has two trees with the same key. Reload the page and try again.');
+			}
+			$treeKeys[$key] = true;
+			$out['trees'][] = [
+				'key' => $key,
+				'kind' => isset(self::TREE_KINDS[$t['kind'] ?? '']) ? (string) $t['kind'] : 'deciduous',
+				'x' => round($num($t['x'] ?? null, -5000, 5000, 'tree position'), 3),
+				'y' => round($num($t['y'] ?? null, -5000, 5000, 'tree position'), 3),
+				'rx' => round($num($t['rx'] ?? null, 0.3, 30, 'tree width'), 3),
+				'ry' => round($num($t['ry'] ?? null, 0.3, 30, 'tree width'), 3),
+				'h' => round($num($t['h'] ?? null, 1, 60, 'tree height'), 3),
+			];
 		}
 		$roof = $in['roof'] ?? null;
 		if (is_array($roof) && is_array($roof['segments'] ?? null)) {
@@ -312,6 +341,131 @@ final class Layout
 	{
 		$t = deg2rad((float) $a['az']);
 		return [$a['x'] + $lx * cos($t) - $ly * sin($t), $a['y'] + $lx * sin($t) + $ly * cos($t)];
+	}
+
+	/** An array's height above the ground in meters: typed, else the mount's default. */
+	public static function height(array $a): float
+	{
+		return isset($a['h']) && $a['h'] !== null ? (float) $a['h'] : self::DEFAULT_HEIGHT[$a['mount'] ?? 'roof'] ?? self::DEFAULT_HEIGHT['roof'];
+	}
+
+	/**
+	 * What bin/shade.py needs to shade the layout's arrays with its trees: the trees, and per array
+	 * key its panels as bypass-diode substrings of sample points (map meters, x east, y south, z
+	 * up). A fixed array rises from its lowest edge at its height by its tilt; a tracker's points
+	 * are offsets on its table around a center at its height. Null when there are no trees.
+	 *
+	 * @return array{trees: list<array>, arrays: array<string, array>}|null
+	 */
+	public static function shadeGeometry(?array $layout): ?array
+	{
+		if (!$layout || empty($layout['trees']) || !self::panels($layout)) {
+			return null;
+		}
+		$fine = self::panels($layout) <= 1500;   // two points per substring, else one (big jobs)
+		$at = $fine ? [0.25, 0.75] : [0.5];
+		$arrays = [];
+		foreach ($layout['arrays'] as $a) {
+			$m = self::moduleOf($layout, $a);
+			$g = self::grid($layout, $a);
+			$portrait = ($a['orient'] ?? '') !== 'landscape';
+			$tracker = $a['mount'] === 'tracker';
+			$tan = tan(deg2rad((float) $a['pitch']));
+			$cos = cos(deg2rad((float) $a['pitch'])) ?: 1.0;
+			$rows = array_column($a['cells'], 0);
+			$cols = array_column($a['cells'], 1);
+			$lyLow = min($rows) * $g['sv'];          // plan distance of the lowest edge up the slope
+			$h = self::height($a);
+			// Tracker table center, in local coordinates
+			$cu = (min($cols) * $g['su'] + max($cols) * $g['su'] + $g['u']) / 2;
+			$cv = (min($rows) * $g['sv'] + max($rows) * $g['sv'] + $g['v']) / 2;
+			$mods = [];
+			foreach ($a['cells'] as [$r, $c]) {
+				$x0 = $c * $g['su'];
+				$y0 = $r * $g['sv'];
+				$subs = [];
+				for ($s = 0; $s < 3; $s++) {
+					$pts = [];
+					foreach ($at as $f) {
+						// Substrings run along the module's long side: up the slope in portrait, along the eave in landscape
+						[$fu, $fv] = $portrait ? [($s + 0.5) / 3, $f] : [$f, ($s + 0.5) / 3];
+						$lx = $x0 + $fu * $g['u'];
+						$ly = $y0 + $fv * $g['v'];
+						if ($tracker) {
+							$pts[] = [round($lx - $cu, 3), round(($ly - $cv) / $cos, 3)];
+						} else {
+							[$mx, $my] = self::toMap($a, $lx, $ly);
+							$pts[] = [round($mx, 3), round($my, 3), round($h + ($ly - $lyLow) * $tan, 3)];
+						}
+					}
+					$subs[] = $pts;
+				}
+				$mods[] = $subs;
+			}
+			if ($tracker) {
+				[$mx, $my] = self::toMap($a, $cu, $cv);
+				$arrays[$a['key']] = ['kind' => 'tracker', 'center' => [round($mx, 3), round($my, 3), round($h, 3)], 'modules' => $mods];
+			} else {
+				$arrays[$a['key']] = ['kind' => 'fixed', 'tilt' => (float) $a['pitch'], 'azimuth' => (float) $a['az'], 'modules' => $mods];
+			}
+		}
+		$trees = array_map(static fn ($t) => ['kind' => $t['kind'], 'x' => $t['x'], 'y' => $t['y'], 'rx' => $t['rx'], 'ry' => $t['ry'], 'h' => $t['h']], $layout['trees']);
+		return ['trees' => $trees, 'arrays' => $arrays];
+	}
+
+	/**
+	 * How the trees' shading was worked out, for the shading notes: "Modeled from 3 trees drawn on
+	 * the site layout (2 deciduous, 1 evergreen): ...". Empty without trees.
+	 */
+	public static function treeMethod(?array $layout): string
+	{
+		$trees = $layout['trees'] ?? [];
+		if (!$trees) {
+			return '';
+		}
+		$dec = count(array_filter($trees, static fn ($t) => ($t['kind'] ?? '') !== 'evergreen'));
+		$ever = count($trees) - $dec;
+		$kinds = implode(', ', array_filter([$dec ? $dec . ' deciduous' : null, $ever ? $ever . ' evergreen' : null]));
+		return 'Modeled from ' . count($trees) . ' ' . (count($trees) === 1 ? 'tree' : 'trees') . ' drawn on the site layout (' . $kinds . '): the sun\'s position every hour of the site\'s typical weather year, '
+			. 'traced from points on each panel past each tree, with the panels\' bypass-diode sections and the light from the open sky counted'
+			. ($dec ? '; deciduous trees bare November through March, still blocking ' . rtrim(rtrim(number_format(Presales::num('production_bare_branch_pct'), 1), '0'), '.') . '% of direct sun' : '') . '.';
+	}
+
+	/** The settings bin/shade.py applies to deciduous trees: bare-branch share and leaf-off months. */
+	public static function shadeSettings(): array
+	{
+		return ['bare' => max(0.0, min(100.0, Presales::num('production_bare_branch_pct'))) / 100, 'leaf_off' => self::LEAF_OFF];
+	}
+
+	/**
+	 * Each array's yearly share of sunlight lost to the layout's trees (percent, by array key), from
+	 * SAM's weather year at the site; arrays come back null without trees. Returns ['ok', 'pct' =>
+	 * [key => float|null], 'error'].
+	 */
+	public static function treeShading(array $layout, float $lat, float $lon): array
+	{
+		$geo = self::shadeGeometry($layout);
+		if (!$geo) {
+			return ['ok' => true, 'pct' => array_fill_keys(array_column($layout['arrays'], 'key'), null)];
+		}
+		if (!Sam::installed() || !SolarResource::configured()) {
+			return ['ok' => false, 'error' => 'SAM or the weather data is not set up on this server.'];
+		}
+		$file = SolarResource::forPoint($lat, $lon);
+		if (!$file['ok']) {
+			return ['ok' => false, 'error' => 'Weather: ' . $file['error']];
+		}
+		$keys = array_keys($geo['arrays']);
+		$reply = Sam::call(['action' => 'shade', 'weather_file' => $file['path'], 'count' => count($keys),
+			'shade' => ['trees' => $geo['trees'], 'arrays' => array_values($geo['arrays'])] + self::shadeSettings()], 120);
+		if (!$reply['ok']) {
+			return ['ok' => false, 'error' => (string) ($reply['error'] ?? 'SAM failed.')];
+		}
+		$pct = [];
+		foreach ($keys as $i => $k) {
+			$pct[$k] = isset($reply['arrays'][$i]['annual']) ? round((float) $reply['arrays'][$i]['annual'], 1) : null;
+		}
+		return ['ok' => true, 'pct' => $pct];
 	}
 
 	/** The four corners of every panel, in map meters: [array index => list of 4 [x, y]]. */
@@ -554,7 +708,8 @@ final class Layout
 			$fixed = $a['mount'] !== 'tracker';  // trackers have no fixed tilt or azimuth
 			$row = ['name' => $a['name'], 'mount' => $a['mount'], 'azimuth' => $fixed ? ((int) round($a['az'])) % 360 : null,
 				'tilt' => $fixed ? round((float) $a['pitch'], 1) : null, 'panels' => count($a['cells']),
-				'material' => $a['mount'] === 'roof' ? ($a['material'] ?? null) : null, 'shading_pct' => $a['shade'] ?? null, 'shading_note' => $a['shade_note'] ?? null];
+				'material' => $a['mount'] === 'roof' ? ($a['material'] ?? null) : null, 'shading_pct' => $a['shade'] ?? null, 'shading_note' => $a['shade_note'] ?? null,
+				'tree_shading_pct' => $a['tree'] ?? null];
 			$old = $have[$a['key']] ?? null;
 			if (!$old) {
 				Db::insert('presales_design_arrays', $row + ['design_id' => $id, 'layout_key' => $a['key'], 'sort_order' => ++$sort]);
@@ -575,6 +730,10 @@ final class Layout
 			}
 			if ((string) $old['shading_pct'] !== (string) $row['shading_pct'] && !($old['shading_pct'] !== null && $row['shading_pct'] !== null && abs((float) $old['shading_pct'] - $row['shading_pct']) < 0.05)) {
 				$diff[] = 'shading ' . ($old['shading_pct'] === null ? 'none' : (float) $old['shading_pct'] . '%') . ' to ' . ($row['shading_pct'] === null ? 'none' : $row['shading_pct'] . '%');
+			}
+			$oldTree = $old['tree_shading_pct'] ?? null;
+			if (($oldTree === null) !== ($row['tree_shading_pct'] === null) || abs((float) $oldTree - (float) $row['tree_shading_pct']) >= 0.05) {
+				$diff[] = 'tree shading ' . ($oldTree === null ? 'none' : (float) $oldTree . '%') . ' to ' . ($row['tree_shading_pct'] === null ? 'none' : $row['tree_shading_pct'] . '%');
 			}
 			$quiet = (string) $old['material'] !== (string) $row['material'] || (string) $old['shading_note'] !== (string) $row['shading_note'];
 			if ($diff || $quiet) {

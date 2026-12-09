@@ -22,7 +22,7 @@ final class Production
 	/**
 	 * Each array's share of year-one production (kWh), by build sheet array index, or null for a
 	 * run from before SAM reported its groups. Arrays in one SAM group split its output by panels,
-	 * less their shading.
+	 * less their typed and tree shading.
 	 *
 	 * @return array<int, float>|null
 	 */
@@ -38,7 +38,8 @@ final class Production
 				$sent[] = $i;
 			}
 		}
-		$weight = static fn (array $a): float => (int) $a['panels'] * (1 - min(90.0, max(0.0, (float) ($a['shading_pct'] ?? 0))) / 100);
+		$weight = static fn (array $a): float => (int) $a['panels'] * (1 - min(90.0, max(0.0, (float) ($a['shading_pct'] ?? 0))) / 100)
+			* (1 - min(90.0, max(0.0, (float) ($a['tree_shading_pct'] ?? 0))) / 100);
 		$out = [];
 		$arrays = array_values($arrays);
 		foreach ($groups as $g) {
@@ -49,6 +50,42 @@ final class Production
 			}
 		}
 		return count($out) === count($sent) ? $out : null;
+	}
+
+	/**
+	 * An array's shading beyond the standard losses: the trees' modeled share plus the typed
+	 * percent (the two are applied one after the other, so this sum is a hair high; close enough to
+	 * show).
+	 */
+	public static function shadeTotal(mixed $tree, mixed $typed): float
+	{
+		return round(max(0.0, (float) $tree) + max(0.0, (float) $typed), 1);
+	}
+
+	/** "trees 4.2 + typed 1" (percent), or '' when only one of them is there. */
+	public static function shadeParts(mixed $tree, mixed $typed): string
+	{
+		$fmt = static fn ($v) => rtrim(rtrim(number_format((float) $v, 1), '0'), '.');
+		return $tree !== null && $tree !== '' && (float) $typed > 0 ? 'trees ' . $fmt($tree) . ' + typed ' . $fmt($typed) : '';
+	}
+
+	/**
+	 * What goes into an array's shading, said plainly for the build sheet and the project:
+	 * "Trees 4.2% (modeled) + typed 1% = 5.2%, on top of about 3% for general shading inside the 14%
+	 * standard losses." The standard losses are PVWatts' default breakdown, which counts 3% for
+	 * shading. layout.js says the same on the site layout.
+	 */
+	public static function shadeLayers(mixed $tree, mixed $typed, ?float $other = null): string
+	{
+		$fmt = static fn ($v) => rtrim(rtrim(number_format((float) $v, 1), '0'), '.');
+		$std = 'about 3% for general shading inside the ' . $fmt($other ?? Presales::num('production_other_loss')) . '% standard losses';
+		$hasTree = $tree !== null && $tree !== '';
+		$typed = max(0.0, (float) $typed);
+		if (!$hasTree) {
+			return $typed > 0 ? 'Typed ' . $fmt($typed) . '%, on top of ' . $std . '.' : 'None beyond ' . $std . '.';
+		}
+		return 'Trees ' . $fmt($tree) . '% (modeled)' . ($typed > 0 ? ' + typed ' . $fmt($typed) . '% = ' . $fmt(self::shadeTotal($tree, $typed)) . '%' : '')
+			. ', on top of ' . $std . '.';
 	}
 
 	/** The SAM release behind a run ("2026.7.3.r0.ssc.308" gives "2026.7.3"), or null. */
@@ -102,9 +139,10 @@ final class Production
 	 * @param array $o      presales_opportunities row (site_lat, site_lon)
 	 * @param array $lines  build sheet lines (snapshots), in the order Pricing calculated them
 	 * @param array $calc   Designs::calc() for those lines
+	 * @param ?array $d     the design row, for the site layout's trees (their shading goes in hour by hour)
 	 * @return array{missing: list<string>, notes: list<string>, request: ?array, key: ?string}
 	 */
-	public static function inputs(array $o, array $lines, array $arrays, array $calc): array
+	public static function inputs(array $o, array $lines, array $arrays, array $calc, ?array $d = null): array
 	{
 		$missing = [];
 		$notes = [];
@@ -220,6 +258,7 @@ final class Production
 
 		// Arrays
 		$arr = [];
+		$arrKeys = [];   // the site layout key of each array sent (null for a typed one)
 		$panels = 0;
 		foreach ($arrays as $a) {
 			$n = (int) ($a['panels'] ?? 0);
@@ -235,6 +274,7 @@ final class Production
 			}
 			$arr[] = ['azimuth' => $mount === 'tracker' ? 180 : (float) $a['azimuth'], 'tilt' => $mount === 'tracker' ? 0 : (float) $a['tilt'],
 				'modules' => $n, 'mount' => $mount, 'shading' => (float) ($a['shading_pct'] ?? 0)];
+			$arrKeys[] = ($a['layout_key'] ?? '') !== '' ? (string) $a['layout_key'] : null;
 		}
 		if ($panels === 0) {
 			$missing[] = 'Arrays with their panels, azimuth and tilt.';
@@ -261,6 +301,12 @@ final class Production
 				'optimizer' => Presales::num('production_optimizer_loss')],
 			'sam_adjust' => Presales::num('production_sam_adjust'),
 		];
+		// Trees on the site layout: their shading goes in hour by hour, on top of the typed shading
+		$geo = $d ? Layout::shadeGeometry(Layout::decode($d['layout_json'] ?? null)) : null;
+		if ($geo) {
+			$request['shade'] = ['trees' => $geo['trees'],
+				'arrays' => array_map(static fn ($k) => $k !== null ? ($geo['arrays'][$k] ?? null) : null, $arrKeys)] + Layout::shadeSettings();
+		}
 		$point = [round((float) $o['site_lat'], 5), round((float) $o['site_lon'], 5)];
 		$keyParts = [$request, $point, SolarResource::DATASET];
 		if (array_diff(array_column($arr, 'mount'), ['roof'])) {

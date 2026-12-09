@@ -211,7 +211,8 @@ $incNote = $hasInc ? '<p class="footnote"><sup>*</sup> Includes the incentives l
 				<td><?= (int) $ar['panels'] ?></td>
 				<td><div class="orient-cell"><?= Chart::compass($az, $tracker, 26) ?><span><?= $tracker ? 'Follows the sun' : ($az !== null ? $az . '° ' . e(App\Projects::compass($az)) : '') ?></span></div></td>
 				<td><div class="orient-cell"><?= $tracker ? '' : Chart::pitch($ar['tilt'] !== null ? (float) $ar['tilt'] : null, 40, 22) ?><span><?= $tracker ? 'Tracks' : ($ar['tilt'] !== null ? e(rtrim(rtrim(number_format((float) $ar['tilt'], 1), '0'), '.')) . '°' : '') ?></span></div></td>
-				<td><?= (float) ($ar['shading_pct'] ?? 0) > 0 ? e($p1((float) $ar['shading_pct'])) : 'None' ?></td>
+				<?php $shadeAll = App\Production::shadeTotal($ar['tree_shading_pct'] ?? null, $ar['shading_pct'] ?? null); ?>
+				<td><?= $shadeAll > 0 ? e($p1($shadeAll)) . ((float) ($ar['tree_shading_pct'] ?? 0) > 0 ? '<div class="small muted">trees ' . e($p1((float) $ar['tree_shading_pct'])) . '</div>' : '') : 'None' ?></td>
 				<?php if ($arrayKwh): $kwh = $arrayKwh[$i] ?? 0.0; ?><td class="num"><?= e($p1(array_sum($arrayKwh) > 0 ? $kwh / array_sum($arrayKwh) * 100 : 0, 0)) ?><div class="small muted"><?= e($n0($kwh)) ?> kWh</div></td><?php endif; ?>
 			</tr>
 		<?php endforeach; ?>
@@ -228,7 +229,8 @@ $incNote = $hasInc ? '<p class="footnote"><sup>*</sup> Includes the incentives l
 			<tr><th>Weather</th><td>A typical weather year for this site from the National Solar Radiation Database (NSRDB), built from many years of satellite measurements<?= $ds !== '' ? ' (' . e(strtoupper(str_replace('-', ' ', $ds))) . ($ds === App\SolarResource::DATASET ? ', the newest release' : '') . ')' : '' ?></td></tr>
 			<tr><th>Model</th><td><?= $model === 'detailed' ? 'The System Advisor Model (SAM' . ($sam ? ' ' . e($sam) : '') . ') detailed model' : 'PVWatts v8' ?>, with the panel and inverter makers' certified (CEC) performance data. <?= $model === 'detailed' ? 'PVWatts v8, a simpler model, is shown as a check.' : 'The SAM detailed model is shown as a check.' ?> SAM, PVWatts and the NSRDB are from the U.S. Department of Energy's National Laboratory of the Rockies (formerly NREL).</td></tr>
 			<tr><th>System losses</th><td><?= e($p1((float) ($prod['other_loss_percent'] ?? 0), 2)) ?> (wiring, soiling, mismatch, connections and availability)<?= ($prod['mlpe'] ?? '') === 'optimizers' ? '; optimizers ' . e($p1((float) ($set['optimizer_loss'] ?? 0), 2)) : '' ?>; inverter losses from its CEC data</td></tr>
-			<tr><th>Shading</th><td><?= (float) max(array_map(static fn ($x) => (float) ($x['shading_pct'] ?? 0), $arrays ?: [[]])) > 0 ? 'Per array, as listed above' : 'None expected' ?></td></tr>
+			<?php $treesModeled = (bool) array_filter($arrays, static fn ($x) => ($x['tree_shading_pct'] ?? null) !== null); ?>
+			<tr><th>Shading</th><td><?= (float) max(array_map(static fn ($x) => App\Production::shadeTotal($x['tree_shading_pct'] ?? null, $x['shading_pct'] ?? null), $arrays ?: [[]])) > 0 ? 'Per array, as listed above' : 'None expected' ?><?= $treesModeled ? '. Trees near the arrays were modeled from their size and position, hour by hour through a typical year, with deciduous trees bare November through March' : '' ?></td></tr>
 			<?php foreach (Production::mountingAssumptions($prod) as [$label, $text]): ?><tr><th><?= e($label) ?></th><td><?= e($text) ?></td></tr><?php endforeach; ?>
 			<tr><th>Snow</th><td>Not modeled</td></tr>
 		</table>

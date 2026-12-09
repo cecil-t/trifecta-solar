@@ -254,7 +254,8 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 								isset(Projects::ROOF_MATERIALS[$r['material'] ?? '']) ? e(Projects::ROOF_MATERIALS[$r['material']]) : null,
 								$r['azimuth'] !== null ? 'Azimuth ' . (int) $r['azimuth'] . '&deg; ' . Projects::compass((int) $r['azimuth']) : null,
 								$r['tilt'] !== null ? 'Tilt ' . $fmtNum($r['tilt']) . '&deg;' . (($pt = $pitch((float) $r['tilt'])) !== '' ? ' (' . $pt . ')' : '') : null,
-								$r['shading_pct'] ? 'Shading ' . $fmtNum($r['shading_pct']) . '%' : null,
+								($r['shading_pct'] || ($r['tree_shading_pct'] ?? null) !== null) ? '<span title="' . e(App\Production::shadeLayers($r['tree_shading_pct'] ?? null, $r['shading_pct'])) . '">Shading ' . $fmtNum(App\Production::shadeTotal($r['tree_shading_pct'] ?? null, $r['shading_pct'])) . '%'
+									. (($sp = App\Production::shadeParts($r['tree_shading_pct'] ?? null, $r['shading_pct'])) !== '' ? ' (' . e($sp) . ')' : (($r['tree_shading_pct'] ?? null) !== null ? ' (trees)' : '')) . '</span>' : null,
 								$r['area_m2'] !== null ? 'Area ' . e(App\Layout::sqft((float) $r['area_m2'])) : null,
 								$r['perimeter_m'] !== null ? 'Perimeter ' . e(App\Layout::feetUp((float) $r['perimeter_m'])) : null,
 							]);

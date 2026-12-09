@@ -3,6 +3,8 @@
 // data-deg-step="1" / "-1"</span>, then an optional <span class="deg-ratio"> in the same parent.
 // - The buttons and the Up and Down keys step to the next whole degree (26.6 goes to 27 or 26).
 // - A roof pitch typed as 6/12 (or 6:12, 6 in 12) turns into degrees when the field changes.
+// - data-deg-size="5" steps by 5 (heights in feet); data-deg-plain takes plain numbers only (no
+//   pitch conversion), for fields that are not angles.
 // - With data-deg-ratio, the line under the field names the whole roof pitch within a degree of
 //   the angle, on roofs only: a row marked data-deg-row whose data-deg-mount select is not "roof"
 //   shows none.
@@ -64,10 +66,13 @@
 		if (input.disabled || input.readOnly) return;
 		const wrap = input.closest('.deg-step');
 		const max = parseFloat(wrap.dataset.degMax || '90');
-		const cur = parse(input.value);
-		const base = cur === null ? 0 : cur;
-		const next = dir > 0 ? Math.floor(base + 1e-6) + 1 : Math.ceil(base - 1e-6) - 1;
-		input.value = String(Math.max(0, Math.min(max, next)));
+		const min = parseFloat(wrap.dataset.degMin || '0');
+		const size = parseFloat(wrap.dataset.degSize || '1');
+		const raw = String(input.value).trim();
+		const cur = wrap.hasAttribute('data-deg-plain') ? (raw !== '' && isFinite(Number(raw)) ? Number(raw) : null) : parse(raw);
+		const base = cur === null ? (dir > 0 ? min - size : min + size) : cur;
+		const next = dir > 0 ? (Math.floor(base / size + 1e-6) + 1) * size : (Math.ceil(base / size - 1e-6) - 1) * size;
+		input.value = String(Math.max(min, Math.min(max, Math.round(next * 100) / 100)));
 		fire(input);
 	};
 
@@ -89,7 +94,7 @@
 	// Capture phase: a typed 6/12 is already degrees when the page's own change handlers read it
 	document.addEventListener('change', (e) => {
 		const t = e.target;
-		if (t.matches('.deg-step input')) {
+		if (t.matches('.deg-step input') && !t.closest('[data-deg-plain]')) {
 			const deg = parse(t.value);
 			if (deg !== null && t.value.trim() !== fmt(deg)) t.value = fmt(deg);
 			showRatio(t.closest('.deg-step'));

@@ -147,7 +147,7 @@ $notSet = '<span class="muted">Not set</span>';
 							<td class="num"><?= $a['azimuth'] !== null ? (int) $a['azimuth'] . '&deg;' : '' ?></td>
 							<td class="num"><?= $a['tilt'] !== null ? e($fmtNum($a['tilt'])) . '&deg;' : '' ?></td>
 							<td class="num"><?= $a['panels'] !== null ? (int) $a['panels'] : '' ?></td>
-							<td class="num"><?= $a['shading_pct'] ? e($fmtNum($a['shading_pct'])) . '%' : '' ?></td>
+							<td class="num"><?= ($a['shading_pct'] || ($a['tree_shading_pct'] ?? null) !== null) ? e($fmtNum(App\Production::shadeTotal($a['tree_shading_pct'] ?? null, $a['shading_pct']))) . '%' : '' ?></td>
 							<td class="num"><?= $a['area_m2'] !== null ? e(Layout::sqft($a['area_m2'])) : '' ?></td>
 							<td class="num"><?= $a['perimeter_m'] !== null ? e(Layout::feetUp($a['perimeter_m'])) : '' ?></td>
 						</tr>

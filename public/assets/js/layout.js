@@ -25,6 +25,7 @@
 	const L = {
 		base: $('layer-base'), tiles: $('layer-tiles'), roof: $('layer-roof'), arrays: $('layer-arrays'),
 		measures: $('layer-measures'), draft: $('layer-draft'), handles: $('layer-handles'),
+		trees: $('layer-trees'), shadows: $('layer-shadows'),
 	};
 
 	// ---------- State ----------
@@ -35,6 +36,7 @@
 		gap: saved ? saved.gap : cfg.gap,
 		arrays: saved ? saved.arrays : [],
 		measures: saved ? saved.measures : [],
+		trees: saved && saved.trees ? saved.trees : [],   // {key, kind, x, y, rx, ry, h}, meters
 		roof: saved ? saved.roof : null,
 		view: saved && saved.view ? saved.view : { cx: 0, cy: 0, mpp: 0.06 },
 		maxz: saved ? (saved.maxz || 21) : 21,
@@ -42,6 +44,8 @@
 		tool: 'select',
 		sel: null,     // selected array key
 		selM: null,    // selected measurement index
+		selT: null,    // selected tree key
+		shadow: { on: false, date: null, min: 720 },   // the shadow view: date (YYYY-MM-DD) and minutes after midnight, standard time
 		face: null,    // highlighted Google roof face index
 		showRoof: !(saved && saved.roof_shown === false),
 		showLabels: (() => { try { return localStorage.getItem('layout.labels') !== 'off'; } catch (e) { return true; } })(),   // a viewing choice per browser, not part of the drawing
@@ -174,7 +178,7 @@
 		let k;
 		do {
 			k = Math.random().toString(36).slice(2, 10);
-		} while (S.arrays.some((a) => a.key === k));
+		} while (S.arrays.some((a) => a.key === k) || S.trees.some((t) => t.key === k));
 		return k;
 	};
 
@@ -458,6 +462,118 @@
 		const across = dx * Math.cos(t) + dy * Math.sin(t);
 		const up = -dx * Math.sin(t) + dy * Math.cos(t);
 		return Math.hypot(across, up / Math.cos(s.pitch * RAD));
+	};
+
+	// ---------- Trees and the sun ----------
+	// Shapes match bin/shade.py: a deciduous crown is an ellipsoid from 35% of the height to the top;
+	// an evergreen is a cone from 10% of the height to the top. x east, y south, z up, meters.
+	const FT = 0.3048;
+	const SH = cfg.shade || { other: 14, bare: 75, heights: { roof: 3.048, ground: 0.9144, tracker: 2.4384 }, leafOff: [11, 12, 1, 2, 3] };
+	const ftText = (m) => Math.round(m / FT) + ' ft';
+	const heightOf = (a) => (a.h !== null && a.h !== undefined ? a.h : SH.heights[a.mount] || SH.heights.roof);
+	const treeAt = (key) => S.trees.find((t) => t.key === key);
+	const selectedTree = () => treeAt(S.selT);
+	// Sun azimuth (degrees from north, clockwise) and elevation at a local standard time (NOAA's
+	// general solar position formulas, as bin/shade.py)
+	const sunAt = (dateStr, minutes) => {
+		const [y, mo, d] = dateStr.split('-').map(Number);
+		const doy = Math.round((Date.UTC(y, mo - 1, d) - Date.UTC(y, 0, 1)) / 86400000) + 1;
+		const days = (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 366 : 365;
+		const hr = minutes / 60;
+		const g = 2 * Math.PI / days * (doy - 1 + (hr - 12) / 24);
+		const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+		const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g)
+			- 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+		const lat = S.origin.lat * RAD;
+		const tz = Math.round(S.origin.lon / 15);
+		const ha = ((minutes + eqt + 4 * S.origin.lon - 60 * tz) / 4 - 180) * RAD;
+		const cz = Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(ha);
+		const zen = Math.acos(clamp(cz, -1, 1));
+		let az = 180;
+		if (Math.sin(zen) > 1e-9) {
+			az = Math.acos(clamp((Math.sin(lat) * Math.cos(zen) - Math.sin(decl)) / (Math.cos(lat) * Math.sin(zen)), -1, 1)) / RAD;
+			az = ha > 0 ? (az + 180) % 360 : (540 - az) % 360;
+		}
+		return { az, el: 90 - zen / RAD, tz };
+	};
+	const sunVec = (az, el) => [Math.sin(az * RAD) * Math.cos(el * RAD), -Math.cos(az * RAD) * Math.cos(el * RAD), Math.sin(el * RAD)];
+	// Does the ray from p toward the sun (s) cross tree t?
+	const hitsTree = (p, s, t) => {
+		if (t.kind === 'evergreen') {
+			const z0 = t.h * 0.1;
+			const k2 = 1 / Math.pow(t.h - z0, 2);
+			const px = (p[0] - t.x) / t.rx, py = (p[1] - t.y) / t.ry, hz = t.h - p[2];
+			const dx = s[0] / t.rx, dy = s[1] / t.ry, dz = Math.max(s[2], 1e-6);
+			const qa = dx * dx + dy * dy - k2 * dz * dz;
+			const qb = 2 * (px * dx + py * dy) + 2 * k2 * hz * dz;
+			const qc = px * px + py * py - k2 * hz * hz;
+			const lo = Math.max(0, (z0 - p[2]) / dz);
+			const hi = hz / dz;
+			if (hi <= lo) return false;
+			const f = (tt) => (qa * tt + qb) * tt + qc;
+			const v = qa > 0 ? clamp(-qb / (2 * qa), lo, hi) : lo;
+			return Math.min(f(lo), f(hi), f(v)) <= 0;
+		}
+		const cz = t.h * (1 - 0.35) / 2;
+		const q = [(p[0] - t.x) / t.rx, (p[1] - t.y) / t.ry, (p[2] - (t.h - cz)) / cz];
+		const d = [s[0] / t.rx, s[1] / t.ry, s[2] / cz];
+		const qa = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+		const qb = 2 * (q[0] * d[0] + q[1] * d[1] + q[2] * d[2]);
+		const qc = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] - 1;
+		const disc = qb * qb - 4 * qa * qc;
+		return disc >= 0 && (-qb + Math.sqrt(disc)) / (2 * qa) > 0;
+	};
+	// Points on a tree's crown, to cast its shadow
+	const crownPoints = (t) => {
+		const out = [];
+		if (t.kind === 'evergreen') {
+			for (let i = 0; i < 24; i++) {
+				const a = i / 24 * 2 * Math.PI;
+				out.push([t.x + t.rx * Math.cos(a), t.y + t.ry * Math.sin(a), t.h * 0.1]);
+			}
+			out.push([t.x, t.y, t.h]);
+			return out;
+		}
+		const cz = t.h * (1 - 0.35) / 2;
+		for (let j = 0; j <= 6; j++) {
+			const ph = -Math.PI / 2 + j / 6 * Math.PI;
+			for (let i = 0; i < 24; i++) {
+				const a = i / 24 * 2 * Math.PI;
+				out.push([t.x + t.rx * Math.cos(ph) * Math.cos(a), t.y + t.ry * Math.cos(ph) * Math.sin(a), t.h - cz + cz * Math.sin(ph)]);
+			}
+		}
+		return out;
+	};
+	const hull = (pts) => {   // convex hull, monotone chain
+		const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+		const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+		const lower = [];
+		for (const q of p) {
+			while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop();
+			lower.push(q);
+		}
+		const upper = [];
+		for (let i = p.length - 1; i >= 0; i--) {
+			while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p[i]) <= 0) upper.pop();
+			upper.push(p[i]);
+		}
+		upper.pop();
+		lower.pop();
+		return lower.concat(upper);
+	};
+	// A panel's center in 3D: fixed arrays rise from their lowest edge by their tilt; a tracker's at its center height
+	const panelCenter = (a, g, r, c, lyLow) => {
+		const lx = c * g.su + g.u / 2;
+		const ly = r * g.sv + g.v / 2;
+		const [x, y] = toMap(a, lx, ly);
+		const z = a.mount === 'tracker' ? heightOf(a) : heightOf(a) + (ly - lyLow) * Math.tan(a.pitch * RAD);
+		return [x, y, z];
+	};
+	// The shadow view's sun, or null when it is off or the sun is down
+	const shadowSun = () => {
+		if (!S.shadow.on || !S.shadow.date) return null;
+		const sun = sunAt(S.shadow.date, S.shadow.min);
+		return sun.el > 0.5 ? sun : null;
 	};
 
 	// ---------- View ----------
@@ -799,10 +915,91 @@
 				el('circle', { cx: sw.cx, cy: sw.cy, r: sw.r, class: 'sweep' }, L.arrays);
 			}
 		}
+		drawShadows();
+		drawTrees();
 		drawLabels();
 		drawHandles();
 		drawMeasures();
 		drawSide();
+	};
+	const drawTrees = () => {
+		clear(L.trees);
+		const px = S.view.mpp;
+		for (const t of S.trees) {
+			const g = el('g', { class: 'tree tree-' + t.kind + (t.key === S.selT ? ' is-sel' : '') }, L.trees);
+			g.dataset.tree = t.key;
+			el('ellipse', { cx: t.x, cy: t.y, rx: t.rx, ry: t.ry, class: 'tree-crown' }, g);
+			if (t.kind === 'evergreen') {
+				const r = Math.min(t.rx, t.ry) * 0.35;
+				el('path', { d: 'M' + t.x + ' ' + (t.y - r) + ' L' + (t.x + r * 0.8) + ' ' + (t.y + r * 0.6) + ' L' + (t.x - r * 0.8) + ' ' + (t.y + r * 0.6) + ' Z', class: 'tree-mark' }, g);
+			} else {
+				el('circle', { cx: t.x, cy: t.y, r: Math.min(t.rx, t.ry) * 0.12, class: 'tree-mark' }, g);
+			}
+			if (S.showLabels) {
+				const fs = 11 * px;
+				const lab = el('text', { x: t.x, y: t.y + Math.min(t.rx, t.ry) * 0.12 + fs * 1.3, 'font-size': fs, class: 'tree-label' }, g);
+				lab.textContent = ftText(t.h);
+			}
+		}
+		const t = selectedTree();
+		if (t) {
+			const hs = 5 * px;
+			for (const [side, x, y] of [['e', t.x + t.rx, t.y], ['w', t.x - t.rx, t.y], ['s', t.x, t.y + t.ry], ['n', t.x, t.y - t.ry]]) {
+				const h = el('rect', { x: x - hs, y: y - hs, width: 2 * hs, height: 2 * hs, class: 'tree-handle tree-handle-' + (side === 'e' || side === 'w' ? 'ew' : 'ns') }, L.trees);
+				h.dataset.thandle = side;
+			}
+		}
+	};
+	// Ground shadows of the trees and, on the arrays, the panels in shade at the shadow view's time
+	let shadeMarks = null;
+	const drawShadows = () => {
+		clear(L.shadows);
+		if (shadeMarks) {
+			shadeMarks.remove();
+			shadeMarks = null;
+		}
+		const sun = shadowSun();
+		if (!S.shadow.on) {
+			return;
+		}
+		if (!sun) {
+			$('shadow-note').textContent = 'The sun is down at this time.';
+			return;
+		}
+		const s = sunVec(sun.az, sun.el);
+		for (const t of S.trees) {
+			const pts = crownPoints(t).map((p) => [p[0] - p[2] / s[2] * s[0], p[1] - p[2] / s[2] * s[1]]);
+			pts.push([t.x, t.y]);
+			const poly = hull(pts);
+			el('polygon', { points: poly.map((p) => p[0] + ',' + p[1]).join(' '), class: 'tree-shadow' }, L.shadows);
+		}
+		const month = Number(S.shadow.date.split('-')[1]);
+		const bare = SH.leafOff.includes(month);
+		const active = S.trees.filter((t) => !(bare && t.kind !== 'evergreen' && SH.bare <= 0));
+		shadeMarks = el('g', { class: 'shade-marks' }, L.arrays);
+		let shaded = 0;
+		let total = 0;
+		for (const a of S.arrays) {
+			if (!a.cells.length) continue;
+			const g = grid(a);
+			const lyLow = Math.min(...a.cells.map((x) => x[0])) * g.sv;
+			const grp = el('g', { transform: 'translate(' + a.x + ' ' + a.y + ') rotate(' + a.az + ')' }, shadeMarks);
+			for (const [r, c] of a.cells) {
+				total++;
+				const p = panelCenter(a, g, r, c, lyLow);
+				const hit = active.find((t) => hitsTree(p, s, t));
+				if (hit) {
+					shaded++;
+					el('rect', { x: c * g.su, y: r * g.sv, width: g.u, height: g.v, class: 'panel-shaded' + (bare && hit.kind !== 'evergreen' ? ' is-bare' : '') }, grp);
+				}
+			}
+		}
+		const [, mo, d] = S.shadow.date.split('-').map(Number);
+		const h = Math.floor(S.shadow.min / 60);
+		const mm = S.shadow.min % 60;
+		const clock = ((h + 11) % 12 + 1) + ':' + String(mm).padStart(2, '0') + (h < 12 ? ' AM' : ' PM');
+		$('shadow-note').textContent = mo + '/' + d + ' ' + clock + ' standard time: sun ' + Math.round(sun.el) + '° up, in the ' + short(sun.az)
+			+ '. ' + shaded + ' of ' + total + ' panels shaded (at their centers).' + (bare && S.trees.some((t) => t.kind !== 'evergreen') ? ' Deciduous trees are bare this month (lighter: about ' + SH.bare + '% shade).' : '');
 	};
 	let labelLayer = null;
 	const drawLabels = () => {
@@ -959,12 +1156,24 @@
 			draw: sizeOk(newMod()) ? 'Click and drag a box; it fills with panels. Start on a Google roof face to line up with it and take its tilt.' : 'Type the module length and width (right) before drawing.',
 			panels: 'Click or drag over panels to remove them, or over empty spots beside an array to add them.',
 			measure: 'Drag from one point to the other, or click both.',
+			tree: 'Click the map where the tree stands. Then set its kind, height and width on the right, or drag its handles.',
 		};
 		hint(h[S.tool]);
+	};
+	const selectTree = (key, center) => {
+		S.selT = key;
+		S.sel = null;
+		S.selM = null;
+		drawArrays();
+		const t = treeAt(key);
+		if (center && t) {
+			centerOn(t.x, t.y);
+		}
 	};
 	const selectArray = (key, center) => {
 		S.sel = key;
 		S.selM = null;
+		S.selT = null;
 		drawArrays();
 		if (center && key) {
 			const c = centerOf(S.arrays.find((x) => x.key === key)).map;
@@ -974,6 +1183,7 @@
 	const selectMeasure = (i) => {
 		S.selM = i;
 		S.sel = null;
+		S.selT = null;
 		drawArrays();
 	};
 	const selectFace = (i, center) => {
@@ -1089,7 +1299,8 @@
 				li.title = 'Another array has this name';
 			}
 			li.append(button('linklike', a.name, '', () => selectArray(a.key, true)), html('span', 'small muted', ' ' + a.cells.length + ' panels, '
-				+ (a.mount === 'tracker' ? 'tracker' : fmtPitch(a.pitch, a.mount) + ', facing ' + short(a.az) + ' ' + Math.round(a.az) + '°')));
+				+ (a.mount === 'tracker' ? 'tracker' : fmtPitch(a.pitch, a.mount) + ', facing ' + short(a.az) + ' ' + Math.round(a.az) + '°')
+				+ (S.trees.length && !dirty && a.tree !== undefined && a.tree !== null ? ', trees ' + a.tree + '%' : '')));
 			list.append(li);
 		}
 		if (!S.arrays.length) {
@@ -1132,6 +1343,9 @@
 			const ak = Y.state === 'ready' && a.cells.length ? arrayKwh(a) : null;
 			if (ak !== null) stats += ' Production ' + kwhText(ak) + ' (rough).';
 			$('sel-stats').textContent = stats;
+			$('sel-height-label').textContent = a.mount === 'tracker' ? 'Center height (ft)' : 'Lowest edge (ft)';
+			set('sel-height', String(Math.round(heightOf(a) / FT * 10) / 10));
+			$('sel-shade-layers').textContent = shadeLayers(a);
 		}
 
 		// "Show on proposal": drawn with its length on the proposal's aerial (off unless ticked)
@@ -1201,6 +1415,52 @@
 				rl.append(li);
 			});
 		}
+		drawTreeSide();
+	};
+	// What goes into an array's shading, said plainly: the trees (modeled at the last save), the typed
+	// percent, and the general allowance inside the standard losses
+	const shadeLayers = (a) => {
+		const typed = Math.max(0, Number(a.shade) || 0);
+		const std = 'about 3% for general shading inside the ' + SH.other + '% standard losses';
+		if (!S.trees.length) {
+			return typed ? 'Shading: typed ' + typed + '%, on top of ' + std + '.' : 'No shading beyond ' + std + '.';
+		}
+		if (dirty || a.tree === undefined || a.tree === null) {
+			return 'Shading: trees calculated when you save' + (typed ? ' + typed ' + typed + '%' : '') + ', on top of ' + std + '.';
+		}
+		const tree = Number(a.tree) || 0;
+		return 'Shading: trees ' + tree + '% (modeled)' + (typed ? ' + typed ' + typed + '% = ' + (Math.round((tree + typed) * 10) / 10) + '%' : '') + ', on top of ' + std + '.';
+	};
+	const drawTreeSide = () => {
+		const list = $('tree-list');
+		list.replaceChildren();
+		S.trees.forEach((t, i) => {
+			const li = html('li', t.key === S.selT ? 'is-sel' : '');
+			li.append(button('linklike', (t.kind === 'evergreen' ? 'Evergreen' : 'Deciduous') + ' ' + (i + 1), 'Select this tree', () => selectTree(t.key, true)),
+				html('span', 'small muted', ' ' + ftText(t.h) + ' tall, ' + ftText(2 * t.rx) + ' by ' + ftText(2 * t.ry)));
+			list.append(li);
+		});
+		if (!S.trees.length) {
+			list.append(html('li', 'small muted', 'None. Use Add tree.'));
+		}
+		const t = selectedTree();
+		$('tsel').hidden = !t;
+		if (!t) {
+			return;
+		}
+		const active = document.activeElement;
+		const set = (id, v) => {
+			if ($(id) !== active) {
+				$(id).value = v;
+			}
+		};
+		set('tsel-kind', t.kind);
+		set('tsel-h', String(Math.round(t.h / FT)));
+		set('tsel-wx', String(Math.round(2 * t.rx / FT)));
+		set('tsel-wy', String(Math.round(2 * t.ry / FT)));
+		$('tsel-note').textContent = t.kind === 'evergreen'
+			? 'Modeled as a cone from near the ground to the top; it shades all year.'
+			: 'Modeled as a rounded crown from about a third of its height to the top; bare November through March, still blocking ' + SH.bare + '% of direct sun.';
 	};
 	// A face's pitch into the toolbar, for arrays drawn next (an existing array picks its face in its own settings)
 	const usePitch = (i) => {
@@ -1249,20 +1509,24 @@
 	};
 
 	// ---------- History and saving ----------
-	const snapshot = () => JSON.stringify({ arrays: S.arrays, measures: S.measures, modules: S.modules, gap: S.gap });
+	const snapshot = () => JSON.stringify({ arrays: S.arrays, measures: S.measures, modules: S.modules, gap: S.gap, trees: S.trees });
 	const past = [snapshot()];
 	const future = [];
 	function serialize() {
 		S.measures.forEach(settle);
-		return { origin: S.origin, module: S.modules[firstMod], modules: S.modules, gap: S.gap, view: S.view, maxz: S.maxz, arrays: S.arrays, measures: S.measures, roof: S.roof, roof_shown: S.showRoof, pview: S.pview };
+		return { origin: S.origin, module: S.modules[firstMod], modules: S.modules, gap: S.gap, view: S.view, maxz: S.maxz, arrays: S.arrays, measures: S.measures, trees: S.trees, roof: S.roof, roof_shown: S.showRoof, pview: S.pview };
 	}
 	// What needs saving: the drawing, not where the map was moved to
-	const drawingState = () => JSON.stringify({ modules: S.modules, gap: S.gap, arrays: S.arrays, measures: S.measures, shown: S.showRoof });
+	const drawingState = () => JSON.stringify({ modules: S.modules, gap: S.gap, arrays: S.arrays, measures: S.measures, trees: S.trees, shown: S.showRoof });
 	const savedState = cfg.unsaved ? '' : drawingState();   // after a failed save the drawing is still unsaved
 	let dirty = false;
 	function markDirty() {
+		const was = dirty;
 		dirty = !cfg.locked && drawingState() !== savedState;
 		$('layout-dirty').hidden = !dirty;
+		if (was !== dirty && S.trees.length) {
+			drawSide();   // the trees' shading reads "calculated when you save" until then
+		}
 	}
 	const commit = () => {
 		const snap = snapshot();
@@ -1282,8 +1546,12 @@
 		S.measures = s.measures;
 		S.modules = s.modules;
 		S.gap = s.gap;
+		S.trees = s.trees || [];
 		if (!S.arrays.some((a) => a.key === S.sel)) {
 			S.sel = null;
+		}
+		if (!treeAt(S.selT)) {
+			S.selT = null;
 		}
 		if (S.selM !== null && !S.measures[S.selM]) {
 			S.selM = null;
@@ -1344,6 +1612,37 @@
 			commit();
 			drawArrays();
 		}
+	};
+	const removeTree = () => {
+		if (S.selT) {
+			S.trees = S.trees.filter((t) => t.key !== S.selT);
+			S.selT = null;
+			commit();
+			drawArrays();
+		}
+	};
+	const duplicateTree = () => {
+		const t = selectedTree();
+		if (!t) {
+			return;
+		}
+		const b = { ...t, key: newKey(), x: t.x + 2 * t.rx + FT, y: t.y };   // beside it to the east, a foot clear
+		S.trees.push(b);
+		S.selT = b.key;
+		commit();
+		drawArrays();
+		hint('Copied the tree. Drag it into place.');
+	};
+	const addTree = (p) => {
+		const t = { key: newKey(), kind: 'deciduous', x: p.x, y: p.y, rx: 15 * FT, ry: 15 * FT, h: 40 * FT };
+		S.trees.push(t);
+		S.selT = t.key;
+		S.sel = null;
+		S.selM = null;
+		commit();
+		setTool('select');
+		drawArrays();
+		hint('Tree added: 40 ft tall, 30 ft across. Set its kind and size on the right, or drag its handles.');
 	};
 	const removeMeasure = (i) => {
 		S.measures.splice(i, 1);
@@ -1458,6 +1757,83 @@
 			turnTo(a, az);
 		}
 	});
+	onField('sel-height', (a, v) => {
+		const t = String(v).trim();
+		const ft = Number(t);
+		if (t === '') {
+			a.h = null;   // the mount's default
+		} else if (isFinite(ft) && ft >= 0 && ft <= 150) {
+			a.h = Math.round(ft * FT * 1000) / 1000;
+		} else {
+			hint('Type the height in feet, 0 to 150.');
+			return;
+		}
+		hint(a.name + ': ' + (a.mount === 'tracker' ? 'center' : 'lowest edge') + ' ' + ftText(heightOf(a)) + ' above the ground. Trees shade it by how much taller they are.');
+	});
+	// The selected tree's fields
+	const onTree = (id, fn) => {
+		$(id).addEventListener('change', () => {
+			const t = selectedTree();
+			if (t && fn(t, $(id).value) !== false) {
+				commit();
+				drawArrays();
+			}
+		});
+	};
+	onTree('tsel-kind', (t, v) => { t.kind = v === 'evergreen' ? 'evergreen' : 'deciduous'; });
+	onTree('tsel-h', (t, v) => {
+		const ft = Number(String(v).trim());
+		if (!isFinite(ft) || ft < 4 || ft > 195) {
+			hint('Type the tree\'s height in feet, 4 to 195.');
+			return false;
+		}
+		t.h = ft * FT;
+	});
+	const treeWidth = (prop) => (t, v) => {
+		const ft = Number(String(v).trim());
+		if (!isFinite(ft) || ft < 2 || ft > 195) {
+			hint('Type the crown width in feet, 2 to 195.');
+			return false;
+		}
+		t[prop] = ft * FT / 2;
+	};
+	onTree('tsel-wx', treeWidth('rx'));
+	onTree('tsel-wy', treeWidth('ry'));
+	$('tsel-copy').addEventListener('click', duplicateTree);
+	$('tsel-delete').addEventListener('click', removeTree);
+	// The shadow view: winter solstice to start, then any date and time (standard time)
+	const shadowOn = (on) => {
+		S.shadow.on = on;
+		if (on && !S.shadow.date) {
+			S.shadow.date = new Date().getFullYear() + '-12-21';
+		}
+		$('shadow-bar').hidden = !on;
+		$('btn-shadows').setAttribute('aria-pressed', on ? 'true' : 'false');
+		$('btn-shadows').classList.toggle('is-on', on);
+		$('shadow-date').value = S.shadow.date || '';
+		$('shadow-time').value = String(S.shadow.min);
+		drawArrays();
+		if (on && !S.trees.length) {
+			$('shadow-note').textContent = 'No trees yet: use Add tree.';
+		}
+	};
+	$('btn-shadows').addEventListener('click', () => shadowOn(!S.shadow.on));
+	$('shadow-close').addEventListener('click', () => shadowOn(false));
+	$('shadow-date').addEventListener('change', () => {
+		if (/^\d{4}-\d{2}-\d{2}$/.test($('shadow-date').value)) {
+			S.shadow.date = $('shadow-date').value;
+			drawArrays();
+		}
+	});
+	$('shadow-time').addEventListener('input', () => {
+		S.shadow.min = Number($('shadow-time').value);
+		drawArrays();
+	});
+	document.querySelectorAll('[data-shadow-time]').forEach((b) => b.addEventListener('click', () => {
+		S.shadow.min = Number(b.dataset.shadowTime);
+		$('shadow-time').value = String(S.shadow.min);
+		drawArrays();
+	}));
 	$('sel-delete').addEventListener('click', removeSelected);
 	$('sel-copy').addEventListener('click', duplicate);
 	$('sel-flip').addEventListener('click', () => {
@@ -1626,14 +2002,27 @@
 			// The turn handle works with any tool
 			const a = selected();
 			drag = { kind: 'rotate', a, center: centerOf(a).map };
+		} else if (S.tool === 'tree') {
+			addTree(p);
+			return;
 		} else if (S.tool === 'select') {
 			const handle = target.closest('[data-handle]');
 			const g = target.closest('.arr');
 			const mg = target.closest('[data-m]');
 			const face = target.closest('[data-face]');
+			const th = target.closest('[data-thandle]');
+			const tg = target.closest('[data-tree]');
 			if (handle && selected()) {
 				const a = selected();
 				drag = { kind: 'rotate', a, center: centerOf(a).map };
+			} else if (th && selectedTree() && !cfg.locked) {
+				drag = { kind: 'tsize', t: selectedTree(), side: th.dataset.thandle, moved: false };
+			} else if (tg) {
+				const t = treeAt(tg.dataset.tree);
+				if (S.selT !== t.key) {
+					selectTree(t.key);
+				}
+				drag = cfg.locked ? null : { kind: 'tmove', t, sx: p.x, sy: p.y, tx: t.x, ty: t.y, moved: false };
 			} else if (mg) {
 				const i = parseInt(mg.dataset.m, 10);
 				if (S.selM !== i) {
@@ -1715,6 +2104,24 @@
 			S.view.cx = drag.cx - dx * S.view.mpp;
 			S.view.cy = drag.cy - dy * S.view.mpp;
 			updateView();
+		} else if (drag.kind === 'tmove') {
+			drag.t.x = drag.tx + (p.x - drag.sx);
+			drag.t.y = drag.ty + (p.y - drag.sy);
+			drag.moved = true;
+			drawArrays();
+		} else if (drag.kind === 'tsize') {
+			const t = drag.t;
+			if (drag.side === 'e' || drag.side === 'w') {
+				t.rx = clamp(Math.abs(p.x - t.x), 0.3, 30);
+			} else {
+				t.ry = clamp(Math.abs(p.y - t.y), 0.3, 30);
+			}
+			if (e.shiftKey) {   // Shift keeps it round
+				t.rx = t.ry = drag.side === 'e' || drag.side === 'w' ? t.rx : t.ry;
+			}
+			drag.moved = true;
+			drawArrays();
+			hint('Tree ' + ftText(2 * t.rx) + ' east-west by ' + ftText(2 * t.ry) + ' north-south. Hold Shift to keep it round.');
 		} else if (drag.kind === 'move') {
 			drag.a.x = drag.ax + (p.x - drag.sx);
 			drag.a.y = drag.ay + (p.y - drag.sy);
@@ -1765,9 +2172,10 @@
 					drawRoof();
 					drawSide();
 				}
-				if (S.sel || S.selM !== null) {
+				if (S.sel || S.selM !== null || S.selT) {
 					S.sel = null;
 					S.selM = null;
+					S.selT = null;
 					drawArrays();
 				}
 			}
@@ -1796,6 +2204,9 @@
 				S.draft.waiting = true;   // a click: the next click ends it
 				drawDraft();
 			}
+		} else if ((d.kind === 'tmove' || d.kind === 'tsize') && d.moved) {
+			commit();
+			drawSide();
 		} else if ((d.kind === 'move' && d.moved) || d.kind === 'rotate' || (d.kind === 'paint' && d.changed) || ((d.kind === 'mmove' || d.kind === 'mend') && d.moved)) {
 			if (d.kind === 'mmove' || d.kind === 'mend') {
 				settle(d.m);
@@ -1852,7 +2263,11 @@
 		}
 		if (mod && (k === 'd' || k === 'D')) {
 			e.preventDefault();
-			duplicate();
+			if (S.selT) {
+				duplicateTree();
+			} else {
+				duplicate();
+			}
 			return;
 		}
 		if (mod || e.altKey) {
@@ -1868,7 +2283,7 @@
 			toggleLabels();
 			return;
 		}
-		const tools = { v: 'select', a: 'draw', p: 'panels', m: 'measure' };
+		const tools = { v: 'select', a: 'draw', p: 'panels', m: 'measure', t: 'tree' };
 		if (tools[k.toLowerCase()]) {
 			setTool(tools[k.toLowerCase()]);
 			return;
@@ -1878,10 +2293,29 @@
 				S.draft = null;
 				drawDraft();
 				toolHint();
-			} else if (S.sel || S.selM !== null) {
+			} else if (S.sel || S.selM !== null || S.selT) {
 				S.sel = null;
 				S.selM = null;
+				S.selT = null;
 				drawArrays();
+			}
+			return;
+		}
+		const tr = selectedTree();
+		if (tr) {
+			if (k === 'Delete' || k === 'Backspace') {
+				e.preventDefault();
+				removeTree();
+				return;
+			}
+			const st = e.shiftKey ? FT : IN * 6;
+			const tm = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] };
+			if (tm[k]) {
+				e.preventDefault();
+				tr.x += tm[k][0];
+				tr.y += tm[k][1];
+				drawArrays();
+				commit();
 			}
 			return;
 		}
@@ -2060,6 +2494,7 @@
 	}
 	// A sold build sheet with a project is locked: the drawing can be looked at, not changed
 	if (cfg.locked) {
-		document.querySelectorAll('.layout-toolbar .tool:not([data-tool="select"]), #btn-roof, #btn-pview, #sel-copy, #sel-flip, #sel-delete, #msel-delete, .layout-app input, .layout-app select, .layout-app textarea').forEach((el) => { el.disabled = true; });
+		// The shadow view stays: it only looks
+		document.querySelectorAll('.layout-toolbar .tool:not([data-tool="select"]), #btn-roof, #btn-pview, #sel-copy, #sel-flip, #sel-delete, #msel-delete, #tsel-copy, #tsel-delete, [data-deg-step], .layout-app input:not(#shadow-date):not(#shadow-time), .layout-app select, .layout-app textarea').forEach((el) => { el.disabled = true; });
 	}
 })();

@@ -89,7 +89,7 @@ final class PresalesRatesController
 		$percent = self::PERCENT;
 		$numeric = ['tax_rate', 'markup_default', 'markup_floor', 'labor_default', 'labor_rate', 'lodging_rate', 'per_diem_rate', 'site_visit', 'contingency_cap', 'contingency_floor', 'steep_deg', 'stale_days', 'round_to',
 			'trench_vd_ac', 'trench_vd_dc', 'trench_allowance_ft', 'trench_dc_amps', 'trench_dc_volts', 'referral_bonus', 'handoff_share',
-			'production_other_loss', 'production_optimizer_loss', 'production_sam_adjust', 'degradation_default',
+			'production_other_loss', 'production_optimizer_loss', 'production_sam_adjust', 'production_bare_branch_pct', 'degradation_default',
 			'savings_escalation', 'savings_srec_price', 'savings_srec_decline', 'savings_srec_years', 'savings_years', 'savings_discount', 'savings_dep_fed_rate', 'savings_dep_state_rate',
 			'proposal_valid_days', 'proposal_valid_max', 'guarantee_pct', 'guarantee_years', 'guarantee_rate', 'layout_gap_in', 'layout_row_gap_in',
 			'solarinsure_adder', 'warranty_trip_rate', 'warranty_hour_rate'];
@@ -124,6 +124,10 @@ final class PresalesRatesController
 				throw new \InvalidArgumentException($label . ' must be a percent from 0 to ' . $max . '.');
 			}
 		}
+		$bare = trim((string) ($post['production_bare_branch_pct'] ?? ''));
+		if ($bare === '' || !is_numeric($bare) || (float) $bare < 0 || (float) $bare > 100) {
+			throw new \InvalidArgumentException('Bare-branch shade must be a percent from 0 to 100.');
+		}
 		if (!isset(\App\Savings::DEP_METHODS[(string) ($post['savings_dep_method'] ?? '')])) {
 			throw new \InvalidArgumentException('Pick how federal depreciation is taken.');
 		}
@@ -140,6 +144,7 @@ final class PresalesRatesController
 			'labor_default' => ['labor_per_watt', 'Default labor price'], 'trench_vd_ac' => ['voltage_drop', 'AC voltage drop target'],
 			'trench_vd_dc' => ['voltage_drop', 'DC voltage drop target'], 'production_other_loss' => ['other_loss', 'Other system losses'],
 			'production_optimizer_loss' => ['optimizer_loss', 'Optimizer loss'], 'degradation_default' => ['degradation', 'Module degradation'],
+			'production_bare_branch_pct' => ['bare_branch', 'Bare-branch shade'],
 			'solarinsure_adder' => ['adder_per_watt', 'Trifecta coverage behind SolarInsure']];
 		foreach (\App\Savings::ASSUMPTIONS as $k => [$setting, $label]) {
 			$guard[$setting] = [$k, $label];

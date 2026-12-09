@@ -28,6 +28,7 @@ final class UnitGuard
 		'adder_per_watt' => [null, 0.25, 'is in dollars per watt, e.g. 0.01 for a penny a watt (not 1 cent)', true],
 		'other_loss'     => [1, null, 'is a percent, e.g. 14 for 14% (not 0.14)', true],
 		'optimizer_loss' => [0.1, null, 'is a percent, e.g. 1.2 for 1.2% (not 0.012)', true],
+		'bare_branch'    => [1, null, 'is a percent, e.g. 75 for 75% (not 0.75)', true],
 		'degradation'    => [0.1, null, 'is a percent, e.g. 0.5 for 0.5% (not 0.005)', true],
 		'domestic'       => [1, null, 'is a percent, e.g. 40 for 40% (not 0.4)', true],
 		'voltage_drop'   => [0.5, null, 'is a percent, e.g. 3 for 3% (not 0.03)', true],

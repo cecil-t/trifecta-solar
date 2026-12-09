@@ -270,6 +270,7 @@ $tiltVal = static fn ($t) => is_numeric($t) ? rtrim(rtrim(number_format((float) 
 						<div class="eq-cell"><span class="eq-mlabel">Tilt</span><span class="deg-step" data-deg-ratio><input type="text" name="roofs[<?= $i ?>][tilt]" value="<?= e($tiltVal($r['tilt'] ?? null)) ?>" inputmode="decimal" placeholder="27" aria-label="Tilt in degrees (a roof pitch like 6/12 turns into degrees)"><?= deg_buttons() ?></span><span class="deg-ratio"></span></div>
 						<label class="eq-cell"><span class="eq-mlabel">Panels</span><input type="number" name="roofs[<?= $i ?>][panels]" value="<?= e($r['panels'] ?? '') ?>" min="0" placeholder="0" aria-label="Panels on this array"></label>
 						<input type="hidden" name="roofs[<?= $i ?>][shading_pct]" value="<?= e($r['shading_pct'] ?? '') ?>">
+						<input type="hidden" name="roofs[<?= $i ?>][tree_shading_pct]" value="<?= e($r['tree_shading_pct'] ?? '') ?>">
 						<input type="hidden" name="roofs[<?= $i ?>][area_m2]" value="<?= e($r['area_m2'] ?? '') ?>">
 						<input type="hidden" name="roofs[<?= $i ?>][perimeter_m]" value="<?= e($r['perimeter_m'] ?? '') ?>">
 						<button type="button" class="btn btn-ghost btn-small eq-del" title="Remove">&times;</button>

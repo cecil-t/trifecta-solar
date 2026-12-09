@@ -19,6 +19,7 @@ final class ThirdParty
 	 */
 	public const RELEASED = [
 		'nlr_pysam 8.0.0' => '2026-08-14',
+		'numpy 2.5.5' => '2026-11-15',
 		'weasyprint 70.0' => '2026-09-08',
 		'pillow_heif 1.8.1' => '2026-10-11',
 	];
@@ -187,6 +188,7 @@ final class ThirdParty
 		$pdfRoot = dirname(Pdf::python(), 2);
 		$libRelease = is_file(Sam::libFolder() . '/VERSION') ? trim((string) file_get_contents(Sam::libFolder() . '/VERSION')) : null;
 		$pysam = self::package($samRoot, 'nlr_pysam');
+		$numpy = self::package($samRoot, 'numpy');
 		$weasy = self::package($pdfRoot, 'weasyprint');
 		$heif = self::package($pdfRoot, 'pillow_heif');
 		$py = self::pythonVersion($samRoot);
@@ -202,6 +204,7 @@ final class ThirdParty
 					['Detailed PV model', 'Pvsamv1' . ($sam ? ', in SAM ' . $sam['release'] : '')],
 					['PVWatts', 'Version 8 (Pvwattsv8)' . ($sam ? ', in SAM ' . $sam['release'] : '')],
 					['Utility bills', 'Utilityrate5' . ($sam ? ', in SAM ' . $sam['release'] : '')],
+					['Tree shading', 'bin/shade.py on NumPy ' . ($numpy ?? 'not installed') . self::released('numpy', $numpy) . ', into SAM\'s hourly shading inputs'],
 				])),
 				'access' => 'Open source (BSD 3-Clause), runs on this server', 'configured' => null,
 				'last' => null,

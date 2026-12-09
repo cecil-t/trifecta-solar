@@ -113,6 +113,7 @@ final class Presales
 		'production_model'       => ['detailed', 'Production: estimate the proposal uses'],
 		'production_other_loss'  => ['14', 'Production: other system losses (%)'],
 		'production_optimizer_loss' => ['1.2', 'Production: optimizer loss (%)'],
+		'production_bare_branch_pct' => ['75', 'Production: direct sun a bare deciduous tree still blocks, November to March (%)'],
 		'production_sam_adjust'  => ['0', 'Production: extra loss on SAM\'s detailed model (%)'],
 		'degradation_default'    => ['0.5', 'Module degradation when the catalog has none (% a year)'],
 		'savings_escalation'     => ['3', 'Savings: utility rate increase (% a year)'],

@@ -113,6 +113,9 @@ $rules = $rules ?: [[]];
 			<label>Other system losses (%) <input type="text" name="settings[production_other_loss]" value="<?= e($n($s('production_other_loss'), 2)) ?>" inputmode="decimal" <?= $dis ?>>
 				<small class="hint">Soiling, wiring, mismatch, connections, light-induced degradation, nameplate and availability together. OpenSolar's proposals used about 13 to 15%; PVWatts' own default is 14% (with 3% shading inside it).</small>
 			</label>
+			<label>Bare-branch shade (%) <input type="text" name="settings[production_bare_branch_pct]" value="<?= e($n($s('production_bare_branch_pct'), 2)) ?>" inputmode="decimal" <?= $dis ?>>
+				<small class="hint">For trees drawn on the site layout: the share of direct sun a deciduous tree still blocks with its leaves off, November through March. Evergreens and leafy trees block all of it.</small>
+			</label>
 			<label>Optimizer loss (%) <input type="text" name="settings[production_optimizer_loss]" value="<?= e($n($s('production_optimizer_loss'), 2)) ?>" inputmode="decimal" <?= $dis ?>>
 				<small class="hint">Only on systems with module optimizers. OpenSolar used 1.2 to 1.4%.</small>
 			</label>

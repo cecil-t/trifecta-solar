@@ -413,6 +413,7 @@ final class ProjectController
 				'tilt' => $mount === 'tracker' ? null : $tilt,
 				'panels' => $panelsRaw === '' ? null : (int) $panelsRaw,
 				'shading_pct' => $num($r['shading_pct'] ?? '', 90),
+				'tree_shading_pct' => $num($r['tree_shading_pct'] ?? '', 90),
 				'area_m2' => $num($r['area_m2'] ?? '', 1e6),
 				'perimeter_m' => $num($r['perimeter_m'] ?? '', 1e5),
 			];

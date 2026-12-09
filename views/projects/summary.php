@@ -166,7 +166,7 @@ $priceUrl = '/projects/' . $id . '/summary' . ($showPrice ? '?price=0' : '');
 	<section class="sheet-sec sheet-wide sheet-keep">
 		<h2>Arrays</h2>
 		<?php if ($roofs): ?>
-			<?php $hasStats = (bool) array_filter($roofs, static fn ($r) => $r['area_m2'] !== null || $r['perimeter_m'] !== null || $r['shading_pct']); ?>
+			<?php $hasStats = (bool) array_filter($roofs, static fn ($r) => $r['area_m2'] !== null || $r['perimeter_m'] !== null || $r['shading_pct'] || ($r['tree_shading_pct'] ?? null) !== null); ?>
 			<table class="sheet-table">
 				<thead><tr><th>Array</th><th>Mount / material</th><th class="num">Azimuth</th><th class="num">Tilt</th><th class="num">Panels</th><?php if ($hasStats): ?><th class="num">Shading</th><th class="num">Area</th><th class="num">Perimeter</th><?php endif; ?></tr></thead>
 				<tbody>
@@ -178,7 +178,7 @@ $priceUrl = '/projects/' . $id . '/summary' . ($showPrice ? '?price=0' : '');
 							<td class="num"><?= $r['tilt'] !== null ? $fmtNum($r['tilt']) . '&deg;' . (($pt = $pitch((float) $r['tilt'])) !== '' ? ' (' . $pt . ')' : '') : '' ?></td>
 							<td class="num"><?= $r['panels'] !== null ? (int) $r['panels'] : '' ?></td>
 							<?php if ($hasStats): ?>
-								<td class="num"><?= $r['shading_pct'] ? $fmtNum($r['shading_pct']) . '%' : '' ?></td>
+								<td class="num"><?= ($r['shading_pct'] || ($r['tree_shading_pct'] ?? null) !== null) ? $fmtNum(App\Production::shadeTotal($r['tree_shading_pct'] ?? null, $r['shading_pct'])) . '%' . (($sp = App\Production::shadeParts($r['tree_shading_pct'] ?? null, $r['shading_pct'])) !== '' ? '<div class="small">' . e($sp) . '</div>' : (($r['tree_shading_pct'] ?? null) !== null ? '<div class="small">trees</div>' : '')) : '' ?></td>
 								<td class="num"><?= $r['area_m2'] !== null ? e(App\Layout::sqft((float) $r['area_m2'])) : '' ?></td>
 								<td class="num"><?= $r['perimeter_m'] !== null ? e(App\Layout::feetUp((float) $r['perimeter_m'])) : '' ?></td>
 							<?php endif; ?>

@@ -37,6 +37,11 @@ Actions:
 	              taken off the detailed model only}.
 	          Other losses go in as one DC loss and shading as a flat loss (soiling slot), so both
 	          models carry the same assumptions. Trackers are dual-axis (Trifecta sells no single-axis).
+	          Optional "shade": trees and array geometry from the site layout (bin/shade.py); their
+	          shading goes in hour by hour on top of the typed shading, and the reply's
+	          "tree_shading" gives each array's yearly share of sunlight lost to them.
+	shade       {"weather_file", "shade", "count"}: just the trees' yearly shading per array (the site
+	          layout's save), no production run.
 	yield_grid  {"weather_file", "mount", "losses", "inverter_eff"}: PVWatts v8 kWh per kW DC for a
 	          grid of tilts and azimuths (or a tracker's one value), for the site layout's live
 	          rough estimate.
@@ -386,6 +391,47 @@ def inverter_source(src):
 		'vdco': row['inv_snl_vdco'], 'mppt_low': row['inv_snl_mppt_low'], 'mppt_high': row['inv_snl_mppt_hi'], 'label': name}
 
 
+def tree_group(tree, g, arrays, strings, per_string):
+	"""A SAM group's hourly tree shading from its arrays: the module-weighted beam share (%) per
+	weather row, the diffuse share (%), and for a string inverter (strings > 0) each string's shaded
+	area. Sets tree_beam (None when no member has trees), tree_diffuse and tree_strings on g."""
+	res = [tree['arrays'][k] if k < len(tree['arrays']) else None for k in g['members']]
+	if not any(res):
+		g['tree_beam'] = None
+		return
+	rows = tree['rows']
+	beam = [0.0] * rows
+	diff = 0.0
+	order = []
+	total = 0
+	for k, r in zip(g['members'], res):
+		n = int(arrays[k].get('modules') or 0)
+		total += n
+		if r is None:
+			order += [(None, 0)] * n
+			continue
+		have = r['area_modules'].shape[1]
+		order += [(r, j % have) for j in range(n)]
+		for h, v in enumerate(r['beam']):
+			if v:
+				beam[h] += v * n
+		diff += r['diffuse'] * n
+	g['tree_beam'] = [round(v / total, 2) for v in beam]
+	g['tree_diffuse'] = round(diff / total, 2)
+	g['tree_strings'] = tree['mod'].string_columns(rows, order, per_string, strings) if strings > 0 else None
+
+
+def shade_only(req):
+	"""The trees' yearly shading per array, for the site layout's save."""
+	import shade
+	path = req.get('weather_file')
+	if not path or not os.path.isfile(path):
+		raise ValueError('Weather file not found.')
+	t0 = time.time()
+	res = shade.compute(req.get('shade') or {}, shade.read_weather(path), int(req.get('count') or 0))
+	return {'arrays': [{'annual': r['annual'], 'diffuse': r['diffuse']} if r else None for r in res], 'seconds': round(time.time() - t0, 2)}
+
+
 def system(req):
 	"""Year one of a real system, detailed model and PVWatts v8 with the same assumptions."""
 	import PySAM
@@ -420,6 +466,13 @@ def system(req):
 	cols = weather_columns(path)
 	snow = any('snow' in c.lower() for c in cols)
 	any_ground = any(g['mount'] != 'roof' for g in groups)
+	tree = None
+	if req.get('shade') and (req['shade'].get('trees') or []):
+		import shade
+		ts = time.time()
+		wx = shade.read_weather(path)
+		tree = {'arrays': shade.compute(req['shade'], wx, len(req.get('arrays') or [])), 'rows': len(wx['month']), 'mod': shade}
+		tree['seconds'] = round(time.time() - ts, 2)
 
 	# Detailed model
 	t0 = time.time()
@@ -498,6 +551,19 @@ def system(req):
 				('rear_soiling_loss', 0), ('rack_shading', 0), ('electrical_mismatch', 0)):
 			m.value('subarray%d_%s' % (i, k), v)
 		m.value('subarray%d_soiling' % i, [g['shading']] * 12)
+		if tree:
+			tree_group(tree, g, req.get('arrays') or [], strings if not fixed_v else 0, per_string)
+			if g.get('tree_beam') is not None:
+				if g.get('tree_strings'):
+					# String inverter: each string's shaded area, through SAM's partial shading model
+					m.value('subarray%d_shading_en_string_option' % i, 1)
+					m.value('subarray%d_shading_string_option' % i, 0)
+					m.value('subarray%d_shading_timestep' % i, g['tree_strings'])
+				else:
+					m.value('subarray%d_shading_timestep' % i, [[v] for v in g['tree_beam']])
+				m.value('subarray%d_shading_en_timestep' % i, 1)
+				m.value('subarray%d_shading_diff' % i, g['tree_diffuse'])
+				m.value('subarray%d_shading_en_diff' % i, 1)
 	sd.system_capacity = kw_dc
 	m.Losses.dcoptimizer_loss = opt_loss
 	m.Losses.acwiring_loss = 0
@@ -550,6 +616,11 @@ def system(req):
 		# Bifacial off a roof only, the same 0.7 as the detailed model (decided per array here)
 		s.bifaciality = 0.7 if (mod['bifacial'] and g['mount'] != 'roof') else 0
 		g['bifacial_pvwatts'] = s.bifaciality > 0
+		if g.get('tree_beam') is not None:
+			w.Shading.shading_en_timestep = 1
+			w.Shading.shading_timestep = [[v] for v in g['tree_beam']]
+			w.Shading.shading_en_diff = 1
+			w.Shading.shading_diff = g['tree_diffuse']
 		w.execute()
 		g['kwh_pvwatts'] = round(w.Outputs.ac_annual)
 		pv_monthly = [a + b for a, b in zip(pv_monthly, w.Outputs.ac_monthly)]
@@ -564,7 +635,9 @@ def system(req):
 	return {
 		'kw_dc': round(kw_dc, 3), 'kw_ac': round(kw_ac, 3), 'dc_ac': round(kw_dc / kw_ac, 3),
 		'module_w': round(mod['w'], 1), 'modules': modules, 'module_source': mod['kind'], 'inverter_source': inv['kind'],
-		'mlpe': mlpe, 'groups': groups, 'merged': merged,
+		'mlpe': mlpe, 'groups': [{k: v for k, v in g.items() if not k.startswith('tree_') or k == 'tree_diffuse'} for g in groups], 'merged': merged,
+		'tree_shading': [a['annual'] if a else None for a in tree['arrays']] if tree else None,
+		'tree_seconds': tree['seconds'] if tree else None,
 		'other_loss_percent': round(other, 2), 'sam_adjust_percent': sam_adjust,
 		'snow_modeled': snow,
 		'weather_columns': cols,
@@ -663,7 +736,8 @@ def bills(req):
 	return {'monthly_kwh': monthly_kwh, 'bills': out}
 
 
-ACTIONS = {'check': check, 'weather': weather, 'bill': bill, 'bills': bills, 'system': system, 'yield_grid': yield_grid}
+ACTIONS = {'check': check, 'weather': weather, 'bill': bill, 'bills': bills, 'system': system, 'yield_grid': yield_grid,
+	'shade': shade_only}
 
 
 def main():
