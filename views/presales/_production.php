@@ -18,7 +18,8 @@ $kwh = static fn ($v): string => number_format((float) $v);
 $months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 $chosen = $prod ? App\Savings::model($d) : null;
 $annual = $prod ? (float) $prod[$chosen]['annual_kwh'] : null;
-$usage = (int) ($o['annual_usage_kwh'] ?? 0);
+$use = App\Savings::usage($o);   // the bill's 12 months, else the typed yearly use (as the savings use)
+$usage = $use ? (int) round($use['annual']) : 0;
 ?>
 <section class="card band" id="sec-production">
 	<div class="card-head card-head-plain band-head">

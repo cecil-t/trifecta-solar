@@ -128,12 +128,26 @@ $eqSummary = implode(', ', array_map(static fn ($k, $n) => $n . ' ' . $eqWord[$k
 $firstPay = $calc['payments'][0]['amount'] ?? null;
 $paySummary = implode(' · ', array_filter([$firstPay !== null ? 'Deposit ' . $m((float) $firstPay) : null, $d['payment_template_name'] ?: null, count($calc['payments']) . ' payments']));
 $folded = [];
+$siteAddr = trim(implode(', ', array_filter([$o['site_street'], $o['site_city'], trim(($o['site_state'] ?? '') . ' ' . ($o['site_zip'] ?? ''))])));
+// Yearly use (the bill's 12 months, else the typed yearly use) and the saved production estimate,
+// for the totals card; the same use the savings and the proposal compare against
+$use = App\Savings::usage($o);
+$prodKwh = $prod ? (float) $prod[App\Savings::model($d)]['annual_kwh'] : null;
+$prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 ?>
+<div class="topbar-pin" id="topbar-pin" hidden>
+	<button type="button" class="topbar-pin-inner" title="Back to the top">
+		<strong class="topbar-pin-name"><?= e($o['name']) ?></strong>
+		<span class="topbar-pin-sub"><?= e($d['name']) ?></span>
+		<?php if ($siteAddr !== ''): ?><span class="topbar-pin-addr"><?= e($siteAddr) ?></span><?php endif; ?>
+	</button>
+</div>
 <div class="project-head">
 	<div>
 		<a href="/presales/<?= (int) $o['id'] ?>" class="back">&larr; <?= e($o['name']) ?></a>
 		<div class="page-kicker">Build sheet</div>
 		<h1><?= e($d['name']) ?><?= help_link('build-sheet') ?></h1>
+		<p class="design-site"><?= $siteAddr !== '' ? maps_link($siteAddr) : '<span class="muted">No site address yet</span> <a href="/presales/' . (int) $o['id'] . '/edit" class="small">Add it</a>' ?></p>
 		<div class="badges">
 			<span class="chip chip-blue"><?= e($classLabel) ?></span>
 			<?php if ($o['customer_type'] && $o['customer_type'] !== 'residential' && $o['customer_type'] !== 'commercial'): ?><span class="chip"><?= e(Projects::CUSTOMER_TYPES[$o['customer_type']] ?? '') ?></span><?php endif; ?>
@@ -204,6 +218,12 @@ $folded = [];
 				<div><span data-v="ratio"><?= $calc['ratio'] === null ? '-' : e(number_format($calc['ratio'], 2)) ?></span><small>DC/AC</small></div>
 				<div><span data-v="ppw"><?= $calc['price_per_watt'] === null ? '-' : e(Presales::perWatt($calc['price_per_watt'])) ?></span><small>Retail $/W</small></div>
 			</div>
+			<div class="dt-metrics dt-energy">
+				<div title="<?= $use ? ($use['source'] === 'bill' ? 'The 12 months typed from the bill' : 'The yearly use typed on the opportunity') : 'Not entered on the opportunity' ?>"><span><?= $use ? e(number_format($use['annual'])) : '-' ?></span><small>Use kWh/yr</small></div>
+				<div title="<?= $prod ? 'The saved production estimate (' . e(App\Production::MODELS[App\Savings::model($d)]) . ')' . ($prodStale ? '; out of date, run it again' : '') : 'Not run yet' ?>"><span<?= $prodStale ? ' class="text-orange"' : '' ?>><?= $prodKwh !== null ? e(number_format($prodKwh)) : '-' ?></span><small>Solar kWh/yr</small></div>
+				<div><span<?= $prodStale ? ' class="text-orange"' : '' ?>><?= $use && $prodKwh !== null ? e(number_format($prodKwh / $use['annual'] * 100)) . '%' : '-' ?></span><small>Offset</small></div>
+			</div>
+			<?php if (!$use): ?><p class="small muted dt-energy-note">No yearly use yet: <a href="/presales/<?= (int) $o['id'] ?>/edit">add it on the opportunity</a>.</p><?php elseif ($prodStale): ?><p class="small muted dt-energy-note">Production is out of date: run it again.</p><?php endif; ?>
 			<table class="dt-table">
 				<tbody>
 				<tr><th>Line items</th><td data-v="equipment_cost"><?= e($m($calc['equipment_cost'])) ?></td></tr>

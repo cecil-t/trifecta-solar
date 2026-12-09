@@ -1126,8 +1126,14 @@ a[href^="tel:"] { white-space: nowrap; }
 }
 .topbar-pin-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--blue); }
 .topbar-pin .phase { flex: none; font-size: .72rem; padding: .08rem .5rem; }
+.topbar-pin-sub { flex: none; color: var(--text); font-size: .9rem; }
+.topbar-pin-addr { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: .85rem; }
+.design-site { margin: -.2rem 0 .4rem; }
+.dt-energy { margin-top: -.4rem; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 0; }
+.dt-energy-note { margin: -.2rem 0 .4rem; text-align: center; }
 @media (max-width: 760px) {
 	.topbar-pin-inner { padding: .3rem .75rem; font-size: .9rem; }
+	.topbar-pin-addr { display: none; }
 }
 
 /* phase header checkmark once every step in the phase is resolved */
@@ -1530,6 +1536,7 @@ a[href^="tel:"] { white-space: nowrap; }
 	.eq-tiers .eq-row, .eq-deposits .eq-row, .eq-rules .eq-row, .eq-schedules .eq-row { grid-template-columns: 1fr 1fr 36px; }
 	.eq-rules .eq-row > input[type=text]:first-of-type, .eq-schedules .eq-row > input[type=text] { grid-column: 1 / 3; }
 	.dt-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.dt-energy { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	.design-banner { flex-direction: column; align-items: flex-start; }
 }
 @media print {
