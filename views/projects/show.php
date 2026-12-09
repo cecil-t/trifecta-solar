@@ -186,6 +186,8 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 		<h2>Customer</h2>
 		<dl class="kv">
 			<dt>Customer</dt><dd><?= $p['customer_id'] ? '<a href="/organizations/' . (int) $p['customer_id'] . '">' . e($p['customer_name']) . '</a>' : '<span class="muted">Not set</span>' ?></dd>
+			<?php if (!empty($p['customer_phone'])): ?><dt>Phone</dt><dd><a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $p['customer_phone'])) ?>"><?= e($p['customer_phone']) ?></a></dd><?php endif; ?>
+			<?php if (!empty($p['customer_email'])): ?><dt>Email</dt><dd><a href="mailto:<?= e($p['customer_email']) ?>"><?= e($p['customer_email']) ?></a></dd><?php endif; ?>
 			<?php foreach (array_slice($contacts, 0, 3) as $c): ?>
 				<dt><?= e($c['role'] ?: 'Contact') ?></dt>
 				<dd><?= e($c['name']) ?><?php if ($c['phone']): ?> &middot; <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $c['phone'])) ?>"><?= e($c['phone']) ?></a><?php endif; ?><?php if ($c['email']): ?><br><a href="mailto:<?= e($c['email']) ?>" class="small"><?= e($c['email']) ?></a><?php endif; ?></dd>
@@ -274,7 +276,7 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 				<?php if ($sold['can_see']): ?><a href="/presales/<?= (int) $sold['opportunity_id'] ?>/designs/<?= (int) $sold['id'] ?>"><?= e($sold['name']) ?></a><?php else: ?><strong><?= e($sold['name']) ?></strong><?php endif; ?>
 				<?= $sold['quote_number'] ? '<span class="muted">(proposal ' . e($sold['quote_number']) . ')</span>' : '' ?>
 				<?php if ($sold['has_layout']): ?>&middot; <?php if ($sold['can_see']): ?><a href="/presales/<?= (int) $sold['opportunity_id'] ?>/designs/<?= (int) $sold['id'] ?>/layout">Site layout</a><?php else: ?><a href="/projects/<?= (int) $p['id'] ?>/summary#layout">Site layout on the summary</a><?php endif; ?><?php endif; ?>
-				<?php if ($sold['can_see']): ?>&middot; <a href="/presales/<?= (int) $sold['opportunity_id'] ?>/designs/<?= (int) $sold['id'] ?>/proposal/pdf">Proposal PDF</a><?php endif; ?>
+				<?php if ($sold['can_see']): ?>&middot; <a href="/presales/<?= (int) $sold['opportunity_id'] ?>/designs/<?= (int) $sold['id'] ?>/proposal/pdf">Download Proposal PDF</a><?php endif; ?>
 			</p>
 		<?php endif; ?>
 	</section>

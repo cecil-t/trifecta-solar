@@ -35,7 +35,7 @@ final class Projects
 	public static function find(int $id): ?array
 	{
 		return Db::one(
-			'SELECT p.*, c.name AS customer_name, u.name AS salesperson_name, u.initials AS salesperson_initials,
+			'SELECT p.*, c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email, u.name AS salesperson_name, u.initials AS salesperson_initials,
 					ut.name AS utility_name, m.name AS municipality_name, co.name AS county_name, co.state_code AS county_state,
 					zo.name AS zoning_org_name, bo.name AS building_org_name, io.name AS inspection_org_name,
 					de.name AS designer_name, ins.name AS installer_name, nu.name AS notes_updated_by_name
