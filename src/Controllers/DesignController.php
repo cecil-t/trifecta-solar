@@ -490,7 +490,7 @@ final class DesignController
 	public function create(int $id): void
 	{
 		$oppId = $id;
-		$this->opp($oppId);
+		$this->needAddress($this->opp($oppId));
 		$id = Designs::create($oppId, Designs::defaultName($oppId));
 		redirect('/presales/' . $oppId . '/designs/' . $id);
 	}
@@ -499,7 +499,8 @@ final class DesignController
 	{
 		$oppId = $id;
 		$id = $designId;
-		[, $d] = $this->find($oppId, $id);
+		[$o, $d] = $this->find($oppId, $id);
+		$this->needAddress($o);
 		$newId = Designs::duplicate($d, $this->copyName($oppId, $d['name']));
 		flash('success', 'Copied. This is the new copy; the original is unchanged.');
 		redirect('/presales/' . $oppId . '/designs/' . $newId);
@@ -510,7 +511,8 @@ final class DesignController
 	{
 		$oppId = $id;
 		$id = $designId;
-		[, $d] = $this->find($oppId, $id);
+		[$o, $d] = $this->find($oppId, $id);
+		$this->needAddress($o);
 		$newId = Designs::duplicate($d, $this->copyName($oppId, $d['name'] . ' (' . date('m/d/Y') . ' prices)'));
 		$n = Designs::reprice(Designs::find($newId));
 		Activity::event('presales', $oppId, 'Build sheet "' . $d['name'] . '" copied at today\'s catalog prices (' . $n . ' lines)');
@@ -542,6 +544,15 @@ final class DesignController
 			$try = $name . ' ' . $i++;
 		}
 		return $try;
+	}
+
+	/** A new build sheet (or a copy) needs the site address; back to the opportunity without one. */
+	private function needAddress(array $o): void
+	{
+		if (!Presales::hasSiteAddress($o)) {
+			flash('error', 'Add the site address (street and city or ZIP) before starting a build sheet: Edit opportunity, Site.');
+			redirect('/presales/' . (int) $o['id']);
+		}
 	}
 
 	private function opp(int $oppId): array

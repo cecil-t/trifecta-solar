@@ -31,10 +31,14 @@ $statusChip = ['open' => 'chip-blue', 'sold' => 'chip-green', 'lost' => 'chip-na
 			<a href="<?= e($drive) ?>" target="_blank" rel="noopener" class="btn btn-secondary">Google Drive folder &#8599;</a>
 		<?php endif; ?>
 		<a href="/presales/<?= (int) $o['id'] ?>/edit" class="btn btn-ghost" title="Customer, site and utility bill">Edit opportunity</a>
-		<form method="post" action="/presales/<?= (int) $o['id'] ?>/designs">
-			<?= Csrf::field() ?>
-			<button class="btn btn-primary">New build sheet</button>
-		</form>
+		<?php if (App\Presales::hasSiteAddress($o)): ?>
+			<form method="post" action="/presales/<?= (int) $o['id'] ?>/designs">
+				<?= Csrf::field() ?>
+				<button class="btn btn-primary">New build sheet</button>
+			</form>
+		<?php else: ?>
+			<button type="button" class="btn btn-primary" disabled title="Add the site address first (Edit opportunity)">New build sheet</button>
+		<?php endif; ?>
 	</div>
 </div>
 
@@ -120,7 +124,7 @@ $statusChip = ['open' => 'chip-blue', 'sold' => 'chip-green', 'lost' => 'chip-na
 
 <h2 class="section-title mt">Build sheets</h2>
 <?php if (!$cards): ?>
-	<p class="muted">No build sheets yet. Use New build sheet above.</p>
+	<p class="muted"><?= App\Presales::hasSiteAddress($o) ? 'No build sheets yet. Use New build sheet above.' : 'No build sheets yet. A build sheet needs the site address (street and city or ZIP): <a href="/presales/' . (int) $o['id'] . '/edit">add it on Edit opportunity</a>, then use New build sheet above.' ?></p>
 <?php endif; ?>
 <div class="design-cards">
 	<?php foreach ($cards as $c): $d = $c['d']; $k = $c['calc']; $sold = (int) $o['sold_design_id'] === (int) $d['id']; ?>

@@ -182,6 +182,16 @@ final class Presales
 		}
 	}
 
+	/**
+	 * Whether an opportunity has a site address to build on: a street and a city or ZIP. An
+	 * opportunity can start without one (notes from a first call); a build sheet can't.
+	 */
+	public static function hasSiteAddress(array $o): bool
+	{
+		return trim((string) ($o['site_street'] ?? '')) !== ''
+			&& (trim((string) ($o['site_city'] ?? '')) !== '' || trim((string) ($o['site_zip'] ?? '')) !== '');
+	}
+
 	/** A salesperson sees an opportunity they are the salesperson on or created; admins see all. */
 	public static function canSee(array $o): bool
 	{
