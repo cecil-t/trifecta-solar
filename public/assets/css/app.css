@@ -1420,7 +1420,8 @@ a[href^="tel:"] { white-space: nowrap; }
 .pitch-base { stroke: #b8c2c7; stroke-width: 2; }
 .pitch-roof { stroke: var(--blue); stroke-width: 3; stroke-linecap: round; }
 .pitch.is-steep .pitch-roof { stroke: var(--red); }
-.is-steep .pitch-label { color: var(--red); font-weight: 700; }
+.is-steep .pitch-label span:last-child { color: var(--red); font-weight: 700; }
+.pitch-label { display: flex; flex-direction: column; line-height: 1.25; }
 
 .eq-extras .eq-head, .eq-extras .eq-row { grid-template-columns: minmax(200px, 1fr) 140px 36px; }
 

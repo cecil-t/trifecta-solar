@@ -49,10 +49,11 @@ $commissionKnown = false;
 foreach ($commissionRates as $cr) {
 	$commissionKnown = $commissionKnown || abs((float) $cr['rate'] - (float) $d['commission_rate']) < 0.000001;
 }
-// Compass (azimuth, north up) and the tilt drawn as a roof line; red past the steep threshold
-// $short: the read-only arrays table already has azimuth and tilt columns (the tilt with its roof
-// pitch), so its label is only the compass direction
-$orient = static function (?int $az, ?float $tilt, string $mount, bool $short = false) use ($steep, $deg): string {
+// Compass (azimuth, north up) and the tilt drawn as a roof line; red past the steep threshold.
+// Beside them, two lines: azimuth and direction ("239° WSW"), then tilt with the whole roof pitch
+// within a degree on roofs ("26.6° (6/12)"). The same in the arrays table and the typed rows
+// (presales.js syncArray draws the typed rows as they change).
+$orient = static function (?int $az, ?float $tilt, string $mount) use ($steep, $deg): string {
 	$h = '<svg class="compass" viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><circle cx="15" cy="15" r="13"/>'
 		. '<text x="15" y="8.5">N</text>';
 	if ($az !== null && $mount !== 'tracker') {
@@ -64,19 +65,19 @@ $orient = static function (?int $az, ?float $tilt, string $mount, bool $short = 
 	$h .= '<svg class="pitch' . $cls . '" viewBox="0 0 44 30" width="40" height="27" aria-hidden="true">'
 		. '<line class="pitch-base" x1="2" y1="26" x2="42" y2="26"/>'
 		. '<line class="pitch-roof" x1="4" y1="26" x2="' . round(4 + 36 * cos(deg2rad($t)), 2) . '" y2="' . round(max(1, 26 - 36 * sin(deg2rad($t))), 2) . '"/></svg>';
-	$label = [];
+	$lines = [];
 	if ($mount === 'tracker') {
-		$label[] = 'tracks';
+		$lines[] = 'tracks';
 	} else {
 		if ($az !== null) {
-			$label[] = ($short ? '' : $az . '° ') . Projects::compass($az);
+			$lines[] = $az . '° ' . Projects::compass($az);
 		}
-		if (!$short && $tilt !== null) {
+		if ($tilt !== null) {
 			$near = $mount === 'roof' ? Projects::nearPitch($tilt) : '';
-			$label[] = $deg($tilt) . '°' . ($near !== '' ? ' (' . $near . ')' : '');
+			$lines[] = $deg($tilt) . '°' . ($near !== '' ? ' (' . $near . ')' : '');
 		}
 	}
-	return $h . '<span class="pitch-label">' . e(implode(' · ', $label)) . '</span>';
+	return $h . '<span class="pitch-label">' . implode('', array_map(static fn ($l) => '<span>' . e($l) . '</span>', $lines)) . '</span>';
 };
 $lineFlag = static function (?array $f, ?array $c = null): string {
 	$h = '';
@@ -463,12 +464,12 @@ $folded = [];
 									<td><?= e(Presales::MOUNTS[$a['mount']] ?? $a['mount']) ?></td>
 									<td><?= e($a['material'] ? (Projects::ROOF_MATERIALS[$a['material']] ?? $a['material']) : '') ?></td>
 									<td class="num"><?= $az !== null ? $az . '°' : '' ?></td>
-									<td class="num nowrap"><?= $tilt !== null ? e($deg($tilt)) . '°' . (($near = $a['mount'] === 'roof' ? Projects::nearPitch($tilt) : '') !== '' ? ' <span class="muted">(' . e($near) . ')</span>' : '') : '' ?></td>
+									<td class="num"><?= $tilt !== null ? e($deg($tilt)) . '°' : '' ?></td>
 									<td class="num"><?= (int) $a['panels'] ?></td>
 									<td class="num"><?= $a['shading_pct'] !== null ? e($deg((float) $a['shading_pct'])) : '' ?></td>
 									<td class="num"><?= $st['area'] !== null ? e(App\Layout::sqft($st['area'])) : '' ?></td>
 									<td class="num"><?= $st['perimeter'] !== null ? e(App\Layout::feetUp($st['perimeter'])) : '' ?></td>
-									<td><span class="array-pitch"><?= $orient($az, $tilt, (string) $a['mount'], true) ?></span></td>
+									<td><span class="array-pitch"><?= $orient($az, $tilt, (string) $a['mount']) ?></span></td>
 								</tr>
 								<?php if ($a['shading_note']): ?>
 									<tr class="array-note"><td colspan="10"><strong>Shading note:</strong> <?= e($a['shading_note']) ?></td></tr>

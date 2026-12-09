@@ -268,15 +268,20 @@
 		row.classList.toggle('is-steep', isSteep);
 		const label = document.createElement('span');
 		label.className = 'pitch-label';
-		const parts = [];
-		if (mount === 'tracker') parts.push('tracks');
-		if (az !== null) parts.push(Math.round(az) + '° ' + COMPASS[Math.round(az / 22.5) % 16]);
+		// Two lines, as design.php draws them: azimuth and direction, then tilt with the whole roof
+		// pitch within a degree on roofs (degrees.js)
+		const lines = [];
+		if (mount === 'tracker') lines.push('tracks');
+		if (az !== null) lines.push(Math.round(az) + '° ' + COMPASS[Math.round(az / 22.5) % 16]);
 		if (tilt !== null) {
-			// The whole roof pitch within a degree, on roofs only (degrees.js)
 			const near = mount === 'roof' && window.Deg ? window.Deg.near(tilt) : '';
-			parts.push(r1(tilt) + '°' + (near ? ' (' + near + ')' : ''));
+			lines.push(r1(tilt) + '°' + (near ? ' (' + near + ')' : ''));
 		}
-		label.textContent = parts.join(' · ');
+		lines.forEach((l) => {
+			const span = document.createElement('span');
+			span.textContent = l;
+			label.appendChild(span);
+		});
 		wrap.append(compass, pitch, label);
 	}
 
