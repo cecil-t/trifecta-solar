@@ -144,6 +144,31 @@
 		const deg = m ? Math.atan(parseFloat(m[1]) / 12) / RAD : (/^\d+(\.\d+)?$/.test(t) ? parseFloat(t) : NaN);
 		return isFinite(deg) && deg >= 0 && deg <= 75 ? Math.round(deg * 100) / 100 : null;
 	};
+	// Degrees as the pitch fields show them: one decimal at most, no degree sign
+	const fmtDeg = (deg) => String(Math.round(deg * 10) / 10);
+	// The whole roof pitch (1/12 to 24/12) within a degree of an angle, for the line under a pitch field
+	const nearPitch = (deg) => {
+		if (deg === null || !isFinite(deg)) {
+			return '';
+		}
+		if (deg < 0.05) {
+			return 'Flat';
+		}
+		const x = Math.round(12 * Math.tan(Math.min(deg, 89) * RAD));
+		let best = null;
+		let off = Infinity;
+		for (let n = Math.max(1, x - 1); n <= Math.min(24, x + 1); n++) {
+			const d = Math.abs(Math.atan(n / 12) / RAD - deg);
+			if (d < off) {
+				best = n;
+				off = d;
+			}
+		}
+		if (best === null || off > 1 + 1e-9) {
+			return '';
+		}
+		return (off < 0.05 ? '' : 'About ') + best + '/12 roof pitch';
+	};
 	const pitchNote = (deg, mount) => {
 		if (mount === 'tracker' || deg === null) {
 			return '';
@@ -151,8 +176,46 @@
 		if (deg < 0.05) {
 			return 'Flat (0°).';
 		}
-		const base = deg1(deg) + ' = ' + over12(deg) + '.';
-		return mount === 'roof' && deg < 9.5 ? base + ' That is nearly flat. For a 6 in 12 roof, type 6/12.' : base;
+		const near = mount === 'roof' ? nearPitch(deg) : '';
+		const base = deg1(deg) + (near ? ' (' + near.replace(' roof pitch', '').replace('About ', 'about ') + ')' : '') + '.';
+		return mount === 'roof' && deg < 9.5 ? base + ' ' + flatWarn(deg, mount) : base;
+	};
+	// A small number on a roof is likely a pitch typed as degrees
+	const flatWarn = (deg, mount) => (mount === 'roof' && deg !== null && deg >= 0.05 && deg < 9.5
+		? fmtDeg(deg) + '° is nearly flat. For a 6 in 12 roof, type 6/12 or ' + fmtDeg(Math.atan(0.5) / RAD) + '.' : '');
+	// The roof pitch line under a pitch field (roofs only)
+	const showRatio = (id, deg, mount) => {
+		$(id + '-ratio').textContent = mount === 'roof' ? nearPitch(deg) : '';
+	};
+	// Up or down to the next whole degree (26.6 goes to 27 or 26), 0 to 75
+	const stepDeg = (input, dir) => {
+		if (input.disabled) {
+			return;
+		}
+		const cur = parsePitch(input.value);
+		const base = cur === null ? 0 : cur;
+		const next = dir > 0 ? Math.floor(base + 1e-6) + 1 : Math.ceil(base - 1e-6) - 1;
+		input.value = String(Math.max(0, Math.min(75, next)));
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+	};
+	document.querySelectorAll('.deg-step').forEach((wrap) => {
+		const input = wrap.querySelector('input');
+		wrap.querySelectorAll('[data-deg-step]').forEach((b) => {
+			// Keep the focus where it was, so the arrow keys keep stepping the field (or nudging the array)
+			b.addEventListener('mousedown', (e) => e.preventDefault());
+			b.addEventListener('click', () => stepDeg(input, parseInt(b.dataset.degStep, 10)));
+		});
+		input.addEventListener('keydown', (e) => {
+			if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+				e.preventDefault();
+				stepDeg(input, e.key === 'ArrowUp' ? 1 : -1);
+			}
+		});
+	});
+	const setStepDisabled = (id, off) => {
+		$(id).disabled = off;
+		$(id).closest('.deg-step').querySelectorAll('button').forEach((b) => { b.disabled = off; });
 	};
 	const COMPASS = ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest'];
 	const SHORT = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -1120,11 +1183,15 @@
 			fillSelect($('sel-material'), [['', 'Not set'], ...Object.entries(cfg.materials)], a.material || '');
 			set('sel-shade', a.shade === null || a.shade === undefined ? '' : String(a.shade));
 			set('sel-shade-note', a.shade_note || '');
-			set('sel-pitch', a.mount === 'tracker' ? '' : fmtPitch(a.pitch, a.mount) === 'flat' ? '0' : fmtPitch(a.pitch, a.mount).replace('°', ''));
+			set('sel-pitch', a.mount === 'tracker' ? '' : fmtDeg(a.pitch));
 			set('sel-az', a.mount === 'tracker' ? '' : String(Math.round(a.az * 10) / 10));
-			$('sel-pitch').disabled = $('sel-az').disabled = $('sel-flip').disabled = a.mount === 'tracker';
-			$('sel-pitch-label').textContent = a.mount === 'roof' ? 'Pitch' : 'Tilt';
-			$('sel-pitch-note').textContent = pitchNote(a.pitch, a.mount);
+			setStepDisabled('sel-pitch', a.mount === 'tracker');
+			$('sel-az').disabled = $('sel-flip').disabled = a.mount === 'tracker';
+			$('sel-pitch-label').textContent = a.mount === 'roof' ? 'Pitch (°)' : 'Tilt (°)';
+			if ($('sel-pitch') !== active) {
+				showRatio('sel-pitch', a.pitch, a.mount);
+			}
+			$('sel-pitch-note').textContent = a.mount === 'tracker' ? '' : flatWarn(a.pitch, a.mount);
 			let stats = a.cells.length + ' panels, ' + kwOf(a).toFixed(2) + ' kW';
 			stats += a.mount === 'tracker' ? '. Sweep: ' + ftIn(sweep(a).r * 2) + ' across.' : ', facing ' + compass(a.az) + '.';
 			stats += ' Perimeter ' + ftInUp(perimeter(a)) + '.';
@@ -1181,7 +1248,8 @@
 			sel.value = m.src && [...sel.options].some((o) => o.value === m.src) ? m.src : 'flat';
 			$('msel-pitch-wrap').hidden = sel.value !== 'typed';
 			if (document.activeElement !== $('msel-pitch')) {
-				$('msel-pitch').value = m.src === 'typed' && m.pitch ? fmtPitch(m.pitch, 'roof').replace('°', '') : '';
+				$('msel-pitch').value = m.src === 'typed' && m.pitch ? fmtDeg(m.pitch) : '';
+				showRatio('msel-pitch', m.src === 'typed' && m.pitch ? m.pitch : null, 'roof');
 			}
 		}
 
@@ -1203,9 +1271,10 @@
 	// A face's pitch into the toolbar, for arrays drawn next (an existing array picks its face in its own settings)
 	const usePitch = (i) => {
 		const s = faces()[i];
-		$('new-pitch').value = fmtPitch(s.pitch, 'roof').replace('°', '');
+		$('new-pitch').value = fmtDeg(s.pitch);
 		$('new-mount').value = 'roof';
-		$('new-pitch').closest('label').hidden = false;
+		$('new-pitch').closest('.tool-pitch').hidden = false;
+		showRatio('new-pitch', s.pitch, 'roof');
 		hint('New arrays: ' + pitchNote(s.pitch, 'roof') + ' (Google face #' + (i + 1) + '). To set an existing array, select it and pick the face under "Pitch from Google roof face".');
 	};
 	function fillSelect(sel, opts, value) {
@@ -1410,15 +1479,23 @@
 	onField('sel-pitch', (a, v) => {
 		const p = parsePitch(v);
 		if (p === null) {
-			hint('Type a pitch like 6/12, or a plain number of degrees from 0 to 75.');
+			hint('Type degrees from 0 to 75, or a roof pitch like 6/12.');
 			return;
 		}
 		keepCenter(a, () => {
 			a.pitch = p;
 			a.face = null;
 		});
+		$('sel-pitch').value = fmtDeg(p);
+		showRatio('sel-pitch', p, a.mount);
 		hint(a.name + ': ' + pitchNote(p, a.mount));
 	});
+	// The roof pitch line follows the typing; the array changes when the field does
+	['sel-pitch', 'msel-pitch', 'new-pitch'].forEach((id) => $(id).addEventListener('input', () => {
+		const a = selected();
+		const mount = id === 'sel-pitch' ? (a ? a.mount : 'roof') : id === 'new-pitch' ? $('new-mount').value : 'roof';
+		showRatio(id, parsePitch($(id).value), mount);
+	}));
 	onField('sel-mod', (a, v) => keepCenter(a, () => { a.mod = v; }));
 	onField('sel-face', (a, v) => {
 		const f = v === '' ? null : parseInt(v, 10);
@@ -1477,11 +1554,12 @@
 			return;
 		}
 		if (p === null) {
-			hint('Type a pitch like 6/12, or a plain number of degrees.');
+			hint('Type degrees from 0 to 75, or a roof pitch like 6/12.');
 			return;
 		}
 		m.src = 'typed';
 		m.pitch = p;
+		$('msel-pitch').value = fmtDeg(p);
 		commit();
 		drawArrays();
 	});
@@ -1492,7 +1570,12 @@
 	});
 	$('new-pitch').addEventListener('change', () => {
 		const p = parsePitch($('new-pitch').value);
-		hint(p === null ? 'Type a pitch like 6/12, or a plain number of degrees.' : 'New arrays: ' + pitchNote(p, 'roof') + ' Arrays started on a Google roof face take its pitch instead.');
+		const mount = $('new-mount').value;
+		if (p !== null) {
+			$('new-pitch').value = fmtDeg(p);
+		}
+		showRatio('new-pitch', p, mount);
+		hint(p === null ? 'Type degrees from 0 to 75, or a roof pitch like 6/12.' : 'New arrays: ' + pitchNote(p, mount) + ' Arrays started on a Google roof face take its pitch instead.');
 	});
 
 	const syncModuleFields = () => {
@@ -1925,8 +2008,10 @@
 	$('btn-zoom-in').addEventListener('click', () => zoomAt(1 / 1.6, ...zoomCenter()));
 	$('btn-zoom-out').addEventListener('click', () => zoomAt(1.6, ...zoomCenter()));
 	$('new-mount').addEventListener('change', () => {
-		$('new-pitch').closest('label').hidden = $('new-mount').value === 'tracker';
+		$('new-pitch').closest('.tool-pitch').hidden = $('new-mount').value === 'tracker';
+		showRatio('new-pitch', parsePitch($('new-pitch').value), $('new-mount').value);
 	});
+	showRatio('new-pitch', parsePitch($('new-pitch').value), $('new-mount').value);
 	const toggleLabels = () => {
 		S.showLabels = !S.showLabels;
 		try { localStorage.setItem('layout.labels', S.showLabels ? 'on' : 'off'); } catch (e) { /* storage off */ }

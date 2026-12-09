@@ -1974,7 +1974,22 @@ input.is-auto, select.is-auto { background: #fff7dd; border-color: #e7b84a; box-
 .tool-group { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
 .tool-group label { flex-direction: row; align-items: center; gap: .3rem; font-size: .85rem; margin: 0; }
 .tool-group select, .tool-group input { padding: .25rem .4rem; font-size: .85rem; width: auto; }
-.tool-pitch input { width: 4.5rem; }
+.tool-pitch { display: inline-flex; align-items: center; gap: .3rem; font-size: .85rem; }
+.tool-pitch label { font-size: .85rem; }
+.tool-pitch input { width: 4rem; }
+/* Degree fields with whole-degree up and down buttons (pitch and tilt) */
+.deg-step { display: inline-flex; align-items: stretch; }
+.deg-step input { border-top-right-radius: 0; border-bottom-right-radius: 0; min-width: 0; }
+.deg-btns { display: flex; flex-direction: column; }
+.deg-btns button { flex: 1; min-width: 1.6rem; padding: 0 .35rem; border: 1px solid var(--border); border-left: 0; background: #fff; color: var(--muted); font-size: .55rem; line-height: 1; cursor: pointer; }
+.deg-btns button:first-child { border-top-right-radius: 6px; }
+.deg-btns button:last-child { border-top: 0; border-bottom-right-radius: 6px; }
+.deg-btns button:hover:not(:disabled) { background: var(--blue-50); color: var(--blue); }
+.deg-btns button:disabled { cursor: default; opacity: .45; }
+.deg-field { display: flex; flex-direction: column; gap: .15rem; }
+.deg-field .deg-step { display: flex; }
+.deg-field .deg-step input { width: 100%; }
+.deg-ratio { font-size: .78rem; font-weight: 400; color: var(--muted); }
 .tool { font: inherit; font-size: .85rem; font-weight: 600; padding: .35rem .75rem; border: 1px solid var(--border); background: #fff; color: var(--text); border-radius: 6px; cursor: pointer; }
 .tool:hover { border-color: var(--blue); }
 .tool.is-active { background: var(--blue); border-color: var(--blue); color: #fff; }
