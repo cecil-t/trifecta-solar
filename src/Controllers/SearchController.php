@@ -4,20 +4,22 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Db;
+use App\Presales;
 use App\Service;
 use App\Tasks;
 use App\View;
 
 /**
- * The search box in the top bar: projects and service tickets in one list, matched on the same
- * fields as the Projects and Service list searches. A single match opens it directly.
+ * The search box in the top bar: projects, service tickets and Sales opportunities in one list,
+ * matched on the same fields as the Projects, Service and Sales list searches (opportunities only
+ * for people who use Sales, and only the ones they can see there). A single match opens it directly.
  */
 final class SearchController
 {
 	public function index(): void
 	{
 		$q = trim((string) ($_GET['q'] ?? ''));
-		$projects = $tickets = [];
+		$projects = $tickets = $opps = [];
 		if ($q !== '') {
 			$like = '%' . $q . '%';
 			[$projAddr, $projAddrParams] = \App\Address::searchLike(['p.site_street', 'p.site_city', 'p.site_zip'], $q);
@@ -52,8 +54,27 @@ final class SearchController
 			}
 			unset($t);
 
-			if (count($projects) + count($tickets) === 1) {
+			if (Presales::canUse()) {
+				[$vis, $visParams] = Presales::visibleWhere();
+				[$oppAddr, $oppAddrParams] = \App\Address::searchLike(['o.site_street', 'o.site_city', 'o.site_zip'], $q);
+				$opps = Db::all(
+					'SELECT o.*, c.name AS customer_name, u.initials AS sales_initials, u.name AS sales_name, p.project_number,
+						(SELECT COUNT(*) FROM presales_designs d WHERE d.opportunity_id = o.id) AS design_count
+					 FROM presales_opportunities o
+					 LEFT JOIN organizations c ON c.id = o.customer_id
+					 LEFT JOIN users u ON u.id = o.salesperson_id
+					 LEFT JOIN projects p ON p.id = o.project_id
+					 WHERE ' . $vis . ' AND (o.name LIKE ? OR c.name LIKE ? OR ' . $oppAddr . ')
+					 ORDER BY o.updated_at DESC',
+					[...$visParams, $like, $like, ...$oppAddrParams]
+				);
+			}
+
+			if (count($projects) + count($tickets) + count($opps) === 1) {
 				// No results page to go back to, so the back link goes to the plain list instead of an older search.
+				if ($opps) {
+					redirect('/presales/' . (int) $opps[0]['id']);
+				}
 				$_SESSION[$projects ? 'projects_list' : 'service_list'] = $projects ? '/projects' : '/service';
 				redirect($projects ? '/projects/' . (int) $projects[0]['id'] : '/service/' . (int) $tickets[0]['id']);
 			}
@@ -63,6 +84,7 @@ final class SearchController
 			$_SESSION['service_list'] = $here;
 		}
 
-		View::render('search', ['title' => $q !== '' ? 'Search: ' . $q : 'Search', 'q' => $q, 'projects' => $projects, 'tickets' => $tickets]);
+		View::render('search', ['title' => $q !== '' ? 'Search: ' . $q : 'Search', 'q' => $q, 'projects' => $projects, 'tickets' => $tickets, 'opps' => $opps,
+			'withSales' => Presales::canUse()]);
 	}
 }

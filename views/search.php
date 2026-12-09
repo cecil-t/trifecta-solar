@@ -1,26 +1,35 @@
 <?php
+use App\Presales;
 use App\Service;
 use App\Tasks;
+
+/**
+ * @var string $q
+ * @var array  $projects
+ * @var array  $tickets
+ * @var array  $opps      Sales opportunities (only for people who use Sales)
+ * @var bool   $withSales
+ */
 
 $qp = rawurlencode($q);
 ?>
 <div class="page-head">
 	<div>
 		<h1>Search<?= help_link('getting-around') ?></h1>
-		<?php if ($q !== ''): ?><p class="muted">Projects and service tickets matching &ldquo;<?= e($q) ?>&rdquo;</p><?php endif; ?>
+		<?php if ($q !== ''): ?><p class="muted"><?= $withSales ? 'Projects, service tickets and Sales opportunities' : 'Projects and service tickets' ?> matching &ldquo;<?= e($q) ?>&rdquo;</p><?php endif; ?>
 	</div>
 </div>
 
 <form class="filters search-page-form" method="get" action="/search" role="search">
-	<input type="search" name="q" value="<?= e($q) ?>" placeholder="Customer, project or ticket name, #, town" aria-label="Search projects and service">
+	<input type="search" name="q" value="<?= e($q) ?>" placeholder="Customer, project or ticket name, #, town" aria-label="<?= $withSales ? 'Search projects, service and Sales' : 'Search projects and service' ?>">
 	<button class="btn btn-secondary btn-small">Search</button>
 </form>
 
 <?php if ($q !== ''): ?>
-<?php if (!$projects && !$tickets): ?>
+<?php if (!$projects && !$tickets && !$opps): ?>
 	<div class="card empty-state">
 		<p>Nothing matches &ldquo;<?= e($q) ?>&rdquo;.</p>
-		<p class="muted small">Search looks at project and customer names, project and ticket numbers, municipality, and the service ticket's problem and address.</p>
+		<p class="muted small">Search looks at project and customer names, project and ticket numbers, municipality, and the service ticket's problem and address<?= $withSales ? ', plus Sales opportunity names, customers and site addresses' : '' ?>.</p>
 	</div>
 <?php endif; ?>
 
@@ -81,6 +90,36 @@ $qp = rawurlencode($q);
 				<td class="small cell-desc c-desc"><?= e(mb_strimwidth((string) $t['description'], 0, 110, '...')) ?></td>
 				<td>
 					<?= Service::chip($t) ?>
+				</td>
+			</tr>
+		<?php endforeach; ?>
+		</tbody>
+	</table>
+</section>
+<?php endif; ?>
+<?php if ($opps): ?>
+<section class="card card-flush search-group">
+	<div class="card-head">
+		<h2>Sales opportunities <span class="tab-count"><?= count($opps) ?></span></h2>
+		<a href="/presales?status=all&amp;q=<?= $qp ?>" class="small">Open in Sales list</a>
+	</div>
+	<table class="table table-search">
+		<thead>
+		<tr><th>Opportunity</th><th>Sales</th><th class="num">Build sheets</th><th>Status</th></tr>
+		</thead>
+		<tbody>
+		<?php foreach ($opps as $o): $addr = trim(implode(', ', array_filter([$o['site_street'], $o['site_city']]))); ?>
+			<tr id="opp-<?= (int) $o['id'] ?>" data-href="/presales/<?= (int) $o['id'] ?>" class="clickable">
+				<td>
+					<a href="/presales/<?= (int) $o['id'] ?>"><?= e($o['name']) ?></a>
+					<?php $sub = array_filter([$o['customer_name'] !== null && $o['customer_name'] !== $o['name'] ? $o['customer_name'] : null, $addr !== '' ? $addr : null]); ?>
+					<?php if ($sub): ?><div class="muted small"><?= e(implode(' · ', $sub)) ?></div><?php endif; ?>
+				</td>
+				<td class="small c-sales"><?php if ($o['sales_initials']): ?><span title="<?= e($o['sales_name']) ?>"><?= e($o['sales_initials']) ?></span><?php endif; ?></td>
+				<td class="num"><?= (int) $o['design_count'] ?></td>
+				<td>
+					<span class="chip <?= $o['status'] === 'sold' ? 'chip-green' : ($o['status'] === 'lost' ? 'chip-na' : 'chip-blue') ?>"><?= e(Presales::STATUSES[$o['status']] ?? $o['status']) ?></span>
+					<?php if ($o['project_number']): ?><span class="muted small">Project <?= e($o['project_number']) ?></span><?php endif; ?>
 				</td>
 			</tr>
 		<?php endforeach; ?>

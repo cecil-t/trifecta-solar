@@ -39,7 +39,7 @@ $isActive = static fn (string $href) => $href === '/' ? $path === '/' : (str_sta
 		</nav>
 
 		<form class="topsearch" method="get" action="/search" role="search">
-			<input type="search" name="q" value="<?= e($path === '/search' ? trim((string) ($_GET['q'] ?? '')) : '') ?>" placeholder="Search" aria-label="Search projects and service" enterkeyhint="search">
+			<input type="search" name="q" value="<?= e($path === '/search' ? trim((string) ($_GET['q'] ?? '')) : '') ?>" placeholder="Search" aria-label="<?= App\Presales::canUse() ? 'Search projects, service and Sales' : 'Search projects and service' ?>" enterkeyhint="search">
 		</form>
 
 		<details class="navmenu">
