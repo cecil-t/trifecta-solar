@@ -82,7 +82,8 @@ final class Production
 		$hasTree = $tree !== null && $tree !== '';
 		$typed = max(0.0, (float) $typed);
 		if (!$hasTree) {
-			return $typed > 0 ? 'Typed ' . $fmt($typed) . '%, on top of ' . $std . '.' : 'No shading; ' . $std . ' either.';
+			return $typed > 0 ? 'Typed ' . $fmt($typed) . '%, on top of ' . $std . '.'
+				: 'No shading. The ' . $fmt($other ?? Presales::num('production_other_loss')) . '% system losses don\'t count shading.';
 		}
 		return 'Trees ' . $fmt($tree) . '% (modeled)' . ($typed > 0 ? ' + typed ' . $fmt($typed) . '% = ' . $fmt(self::shadeTotal($tree, $typed)) . '%' : '')
 			. ', on top of ' . $std . '.';

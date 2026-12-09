@@ -1423,7 +1423,7 @@
 		const typed = Math.max(0, Number(a.shade) || 0);
 		const std = 'the ' + SH.other + '% system losses, which don\'t count shading';
 		if (!S.trees.length) {
-			return typed ? 'Shading: typed ' + typed + '%, on top of ' + std + '.' : 'No shading; ' + std + ' either.';
+			return typed ? 'Shading: typed ' + typed + '%, on top of ' + std + '.' : 'No shading. The ' + SH.other + '% system losses don\'t count shading.';
 		}
 		if (dirty || a.tree === undefined || a.tree === null) {
 			return 'Shading: trees calculated when you save' + (typed ? ' + typed ' + typed + '%' : '') + ', on top of ' + std + '.';
