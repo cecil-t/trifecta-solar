@@ -125,14 +125,14 @@ $summary = ReportController::WARRANTY_SHOW[$filter['show']] . ($filter['program'
 			<tr class="visit-edit-row" hidden>
 				<td colspan="8">
 					<table class="table table-compact table-warranties">
-						<thead><tr><th>Warranty</th><th>Covers</th><th class="num">Years</th><th>Starts</th><th>Ends</th><th>Left</th><th>Reference</th></tr></thead>
+						<thead><tr><th>Warranty</th><th>Covers</th><th class="center">Years</th><th>Starts</th><th>Ends</th><th>Left</th><th>Reference</th></tr></thead>
 						<tbody>
 						<?php if (!$p['lines']): ?><tr><td colspan="7" class="empty">No warranties.</td></tr><?php endif; ?>
 						<?php foreach ($p['lines'] as $l): ?>
 							<tr class="w-<?= e($l['status']) ?>">
 								<td><strong><?= e($l['label']) ?></strong><?= $l['provider'] && $l['provider'] !== $l['label'] ? ' <span class="muted">' . e($l['provider']) . '</span>' : '' ?></td>
 								<td><?= e((string) $l['covers']) ?></td>
-								<td class="num"><?= e($years($l['years'])) ?><?= $l['assumed'] ? '*' : '' ?></td>
+								<td class="center"><?= e($years($l['years'])) ?><?= $l['assumed'] ? '*' : '' ?></td>
 								<td class="nowrap"><?= $l['start'] ? e(Warranties::month($l['start'], $l['start_tag'])) . ' <span class="muted">' . e(Warranties::lc($l['start_how'])) . '</span>' : '<span class="muted">' . e($l['start_how']) . '</span>' ?></td>
 								<td class="nowrap"><?= e(Warranties::month($l['end'], $l['start_tag'])) ?></td>
 								<td class="nowrap"><?= $l['status'] === 'expired' ? 'Ended' : e(Warranties::left($l['months_left'])) ?></td>

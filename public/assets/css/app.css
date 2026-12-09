@@ -690,6 +690,7 @@ tr.row-flash, li.row-flash { animation: row-flash 2.5s ease-out; }
 @keyframes row-flash { 0%, 35% { background: var(--orange-50); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { tr.row-flash, li.row-flash { animation: none; background: var(--orange-50); } }
 .table th.num { text-align: right; }
+.table th.center { text-align: center; }
 
 /* earlier years folded under a header in long lists: a solid band with an orange edge so it
    stands out when scrolling past quickly */
