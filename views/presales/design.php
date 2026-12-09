@@ -144,7 +144,11 @@ $prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 </div>
 <div class="project-head">
 	<div>
-		<a href="/presales/<?= (int) $o['id'] ?>" class="back">&larr; <?= e($o['name']) ?></a>
+		<?php if (($_GET['from'] ?? '') === 'project' && $project): // opened from the project page ?>
+			<a href="/projects/<?= (int) $project['id'] ?>" class="back">&larr; <?= e($project['project_number'] . ' ' . $project['name']) ?></a>
+		<?php else: ?>
+			<a href="/presales/<?= (int) $o['id'] ?>" class="back">&larr; <?= e($o['name']) ?></a>
+		<?php endif; ?>
 		<div class="page-kicker">Build sheet</div>
 		<h1><?= e($d['name']) ?><?= help_link('build-sheet') ?></h1>
 		<p class="design-site"><?= $siteAddr !== '' ? maps_link($siteAddr) : '<span class="muted">No site address yet</span> <a href="/presales/' . (int) $o['id'] . '/edit" class="small">Add it</a>' ?></p>

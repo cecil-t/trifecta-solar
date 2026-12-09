@@ -272,7 +272,7 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 			<p class="muted small roof-none">No arrays yet. <a href="/projects/<?= (int) $p['id'] ?>/edit#roof-block">Add arrays</a></p>
 		<?php endif; ?>
 		<?php if ($sold && $sold['has_layout']): ?>
-			<p class="small sold-from"><?php if ($sold['can_see']): ?><a href="/presales/<?= (int) $sold['opportunity_id'] ?>/designs/<?= (int) $sold['id'] ?>/layout">Site layout</a><?php else: ?><a href="/projects/<?= (int) $p['id'] ?>/summary#layout">Site layout on the summary</a><?php endif; ?> <span class="muted">from the sold build sheet</span></p>
+			<p class="small sold-from"><?php if ($sold['can_see']): ?><a href="/presales/<?= (int) $sold['opportunity_id'] ?>/designs/<?= (int) $sold['id'] ?>/layout?from=project">Site layout</a><?php else: ?><a href="/projects/<?= (int) $p['id'] ?>/summary#layout">Site layout on the summary</a><?php endif; ?> <span class="muted">from the sold build sheet</span></p>
 		<?php endif; ?>
 		<?php if ($sold && $sold['extras']): ?>
 			<div class="sold-extras">
@@ -296,7 +296,7 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 			<dt>Tax exempt</dt><dd><?= $p['tax_exempt'] === null ? '<span class="muted">Unknown</span>' : ((int) $p['tax_exempt'] ? 'Yes' : 'No') ?></dd>
 			<dt>Signed</dt><dd><?= e(fmt_date($status['start_date'])) ?: '<span class="muted">Not set</span>' ?></dd>
 			<?php if ($sold): ?>
-				<dt>Build sheet</dt><dd><?php if ($sold['can_see']): ?><a href="/presales/<?= (int) $sold['opportunity_id'] ?>/designs/<?= (int) $sold['id'] ?>"><?= e($sold['name']) ?></a><?php else: ?><?= e($sold['name']) ?><?php endif; ?></dd>
+				<dt>Build sheet</dt><dd><?php if ($sold['can_see']): ?><a href="/presales/<?= (int) $sold['opportunity_id'] ?>/designs/<?= (int) $sold['id'] ?>?from=project"><?= e($sold['name']) ?></a><?php else: ?><?= e($sold['name']) ?><?php endif; ?></dd>
 				<dt>Proposal</dt><dd><?= $sold['quote_number'] ? e($sold['quote_number']) : '<span class="muted">No number</span>' ?><?php if ($sold['can_see']): ?> &middot; <a href="/presales/<?= (int) $sold['opportunity_id'] ?>/designs/<?= (int) $sold['id'] ?>/proposal/pdf" class="nowrap">Download PDF</a><?php endif; ?></dd>
 			<?php endif; ?>
 			<dt>SolarInsure</dt><dd><?= $answer('SolarInsure registration') ?></dd>

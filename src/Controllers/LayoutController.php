@@ -70,6 +70,9 @@ final class LayoutController
 			'locked' => $config['locked'],
 			'o' => $o, 'd' => $d, 'base' => $base, 'config' => $config, 'module' => $module, 'origin' => $origin, 'originNote' => $originNote,
 			'who' => $d['layout_by'] ? Db::value('SELECT name FROM users WHERE id = ?', [(int) $d['layout_by']]) : null,
+			// Opened from the project page (?from=project): the back link returns there
+			'backProject' => ($_GET['from'] ?? '') === 'project' && $o['project_id']
+				? Db::one('SELECT id, project_number, name FROM projects WHERE id = ?', [(int) $o['project_id']]) : null,
 		], 'layout');
 	}
 

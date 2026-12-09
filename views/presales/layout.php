@@ -19,7 +19,11 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 ?>
 <div class="page-head layout-head">
 	<div>
-		<a href="<?= e($base) ?>" class="back">&larr; <?= e($d['name']) ?></a>
+		<?php if (!empty($backProject)): ?>
+			<a href="/projects/<?= (int) $backProject['id'] ?>" class="back">&larr; <?= e($backProject['project_number'] . ' ' . $backProject['name']) ?></a>
+		<?php else: ?>
+			<a href="<?= e($base) ?>" class="back">&larr; <?= e($d['name']) ?></a>
+		<?php endif; ?>
 		<div class="page-kicker">Site layout</div>
 		<h1><?= e($o['name']) ?><?= help_link('site-layout') ?></h1>
 		<p class="muted small">
