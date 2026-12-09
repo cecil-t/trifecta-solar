@@ -271,6 +271,16 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 		<?php elseif ($p['install_type'] === 'roof'): ?>
 			<p class="muted small roof-none">No arrays yet. <a href="/projects/<?= (int) $p['id'] ?>/edit#roof-block">Add arrays</a></p>
 		<?php endif; ?>
+		<?php if ($sold && $sold['extras']): ?>
+			<div class="sold-extras">
+				<strong>Also sold with this system</strong>
+				<ul>
+					<?php foreach ($sold['extras'] as $x): ?>
+						<li><?= e($x['name']) ?> <span class="muted">&times; <?= e(rtrim(rtrim(number_format((float) $x['qty'], 2), '0'), '.')) ?></span></li>
+					<?php endforeach; ?>
+				</ul>
+			</div>
+		<?php endif; ?>
 		<?php if ($sold): ?>
 			<p class="small sold-from">Sold from build sheet
 				<?php if ($sold['can_see']): ?><a href="/presales/<?= (int) $sold['opportunity_id'] ?>/designs/<?= (int) $sold['id'] ?>"><?= e($sold['name']) ?></a><?php else: ?><strong><?= e($sold['name']) ?></strong><?php endif; ?>

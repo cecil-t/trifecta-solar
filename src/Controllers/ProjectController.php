@@ -702,7 +702,10 @@ final class ProjectController
 		}
 		$layout = \App\Layout::decode($d['layout_json']);
 		unset($d['layout_json']);
-		return $d + ['can_see' => \App\Presales::canSee($d), 'has_layout' => $layout && \App\Layout::panels($layout) > 0];
+		// Catalog extras sold with it (critter guard, meters, service upgrades), shown so they aren't missed
+		$extras = array_values(array_filter(Db::all('SELECT category, catalog_item_id, name, qty FROM presales_design_lines
+			WHERE design_id = ? ORDER BY sort_order, id', [(int) $d['id']]), [\App\Proposal::class, 'isExtra']));
+		return $d + ['can_see' => \App\Presales::canSee($d), 'has_layout' => $layout && \App\Layout::panels($layout) > 0, 'extras' => $extras];
 	}
 
 	/** Mark the customer update lines shown on the project as notified or not notified. */

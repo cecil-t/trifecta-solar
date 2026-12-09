@@ -16,6 +16,21 @@ final class Proposal
 		'batteries' => 'Batteries', 'monitoring' => 'Monitoring', 'racking' => 'Racking'];
 
 	/**
+	 * Other categories whose lines show as equipment on the proposal and the project page, but only
+	 * lines picked from the catalog (a critter guard, a production meter, a service upgrade): a line
+	 * typed in by hand is an internal note about price or scope and stays off. No quantity on the
+	 * proposal, since these are counted in feet, pieces or jobs.
+	 */
+	public const EXTRAS = ['misc' => 'Additional equipment', 'electrical' => 'Electrical'];
+
+	/** Whether a build sheet line (stored or calculated) is one of those catalog extras. */
+	public static function isExtra(array $l): bool
+	{
+		return isset(self::EXTRAS[$l['category'] ?? '']) && (int) ($l['catalog_item_id'] ?? 0) > 0
+			&& (float) ($l['qty_resolved'] ?? $l['qty'] ?? 0) > 0;
+	}
+
+	/**
 	 * Monitoring internet as the customer reads it (keys of Projects::INVERTER_INTERNET):
 	 * [what it is, who provides it].
 	 */
@@ -124,8 +139,16 @@ final class Proposal
 		// Equipment, by brand and model, with quantities
 		$equipment = [];
 		$warranties = [];
+		$extras = [];
 		foreach ($calc['lines'] as $l) {
 			$cat = $l['category'];
+			if (self::isExtra($l)) {
+				$extras[] = ['category' => self::EXTRAS[$cat], 'name' => $l['name'], 'qty' => null, 'watts' => null];
+				if (($text = trim((string) ($l['warranty_text'] ?? ''))) !== '') {
+					$warranties[] = ['label' => self::EXTRAS[$cat] . ': ' . $l['name'], 'text' => $text];
+				}
+				continue;
+			}
 			if (!isset(self::EQUIPMENT[$cat]) || ($l['qty_resolved'] ?? 0) <= 0) {
 				continue;
 			}
@@ -139,6 +162,7 @@ final class Proposal
 					. (!empty($l['ext_warranty']) && !empty($l['ext_warranty_years']) ? '; extended to ' . (int) $l['ext_warranty_years'] . ' years' : '')];
 			}
 		}
+		$equipment = [...$equipment, ...$extras];   // after the major equipment and racking
 		$trifectaText = trim(Presales::setting('trifecta_warranty_text')) ?: 'Trifecta Solar labor and workmanship: 10 years.';
 		$warranties[] = ['label' => 'Trifecta Solar', 'text' => $trifectaText];
 		if (!empty($d['warranty_is_solarinsure'])) {

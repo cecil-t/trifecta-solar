@@ -1130,6 +1130,9 @@ a[href^="tel:"] { white-space: nowrap; }
 }
 .topbar-pin-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--blue); }
 .topbar-pin .phase { flex: none; font-size: .72rem; padding: .08rem .5rem; }
+/* catalog extras from the sold build sheet on the project's System card: easy to miss otherwise */
+.sold-extras { margin: .6rem 0 0; padding: .45rem .7rem; background: var(--orange-50); border-left: 3px solid var(--orange); border-radius: 4px; font-size: .88rem; }
+.sold-extras ul { margin: .2rem 0 0; padding-left: 1.1rem; }
 .topbar-pin-sub { flex: none; color: var(--text); font-size: .9rem; }
 .topbar-pin-addr { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: .85rem; }
 .design-site { margin: -.2rem 0 .4rem; }
