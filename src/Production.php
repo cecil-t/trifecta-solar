@@ -53,7 +53,7 @@ final class Production
 	}
 
 	/**
-	 * An array's shading beyond the standard losses: the trees' modeled share plus the typed
+	 * An array's shading on top of the system losses: the trees' modeled share plus the typed
 	 * percent (the two are applied one after the other, so this sum is a hair high; close enough to
 	 * show).
 	 */
@@ -70,19 +70,19 @@ final class Production
 	}
 
 	/**
-	 * What goes into an array's shading, said plainly for the build sheet and the project:
-	 * "Trees 4.2% (modeled) + typed 1% = 5.2%, on top of about 3% for general shading inside the 14%
-	 * standard losses." The standard losses are PVWatts' default breakdown, which counts 3% for
-	 * shading. layout.js says the same on the site layout.
+	 * What goes into an array's shading, said the same way everywhere (layout.js says it too):
+	 * "Trees 4.2% (modeled) + typed 1% = 5.2%, on top of the 14% system losses, which don't count
+	 * shading." System losses (the Rates "Other system losses") are soiling, mismatch, wiring,
+	 * connections, light-induced degradation, nameplate and availability; shading is only per array.
 	 */
 	public static function shadeLayers(mixed $tree, mixed $typed, ?float $other = null): string
 	{
 		$fmt = static fn ($v) => rtrim(rtrim(number_format((float) $v, 1), '0'), '.');
-		$std = 'about 3% for general shading inside the ' . $fmt($other ?? Presales::num('production_other_loss')) . '% standard losses';
+		$std = 'the ' . $fmt($other ?? Presales::num('production_other_loss')) . '% system losses, which don\'t count shading';
 		$hasTree = $tree !== null && $tree !== '';
 		$typed = max(0.0, (float) $typed);
 		if (!$hasTree) {
-			return $typed > 0 ? 'Typed ' . $fmt($typed) . '%, on top of ' . $std . '.' : 'None beyond ' . $std . '.';
+			return $typed > 0 ? 'Typed ' . $fmt($typed) . '%, on top of ' . $std . '.' : 'No shading; ' . $std . ' either.';
 		}
 		return 'Trees ' . $fmt($tree) . '% (modeled)' . ($typed > 0 ? ' + typed ' . $fmt($typed) . '% = ' . $fmt(self::shadeTotal($tree, $typed)) . '%' : '')
 			. ', on top of ' . $std . '.';

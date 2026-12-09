@@ -62,9 +62,9 @@ final class LayoutController
 			'pviewUrl' => $base . '/layout/view',
 			'yieldUrl' => $base . '/layout/yield',
 			'aspect' => Layout::PROPOSAL_ASPECT,
-			// Trees: the standard losses' size, bare-branch shade, default array heights (meters), leaf-off months
+			// Trees: the system losses' size, bare-branch shade, default array heights (meters), leaf-off months
 			'shade' => ['other' => Presales::num('production_other_loss'), 'bare' => Presales::num('production_bare_branch_pct'),
-				'heights' => Layout::DEFAULT_HEIGHT, 'leafOff' => Layout::LEAF_OFF],
+				'heights' => Layout::DEFAULT_HEIGHT, 'leafOff' => Layout::leafOff(), 'leafText' => Layout::leafOffText()],
 			'placeholder' => !GoogleMaps::configured(),
 			'locked' => SoldProject::locked($o, $d),
 		];

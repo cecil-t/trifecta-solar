@@ -100,7 +100,7 @@ $rules = $rules ?: [[]];
 
 	<section class="card band" id="production">
 		<h2>Production estimate</h2>
-		<p class="hint">Defaults for the build sheet's production estimate (SAM's detailed model and PVWatts v8, both run every time). Shading is per array on the build sheet. Inverter losses come from each inverter's CEC data, so they are not set here. A build sheet's estimate keeps the values it ran with; running it again uses these.</p>
+		<p class="hint">Defaults for the build sheet's production estimate (SAM's detailed model and PVWatts v8, both run every time). Shading is per array: trees drawn on the site layout (modeled) plus typed shading, on top of the system losses. Inverter losses come from each inverter's CEC data, so they are not set here. A build sheet's estimate keeps the values it ran with; running it again uses these.</p>
 		<p><a href="/presales/production-explainer?back=<?= e(rawurlencode('/presales/rates#production')) ?>" class="btn btn-ghost btn-small" target="_blank" rel="noopener">Production explainer</a> <span class="muted small">A printable handout on how production is estimated, for salespeople and customers.</span></p>
 		<div class="grid-form">
 			<label>Estimate the proposal uses
@@ -111,10 +111,21 @@ $rules = $rules ?: [[]];
 				</select>
 			</label>
 			<label>Other system losses (%) <input type="text" name="settings[production_other_loss]" value="<?= e($n($s('production_other_loss'), 2)) ?>" inputmode="decimal" <?= $dis ?>>
-				<small class="hint">Soiling, wiring, mismatch, connections, light-induced degradation, nameplate and availability together. OpenSolar's proposals used about 13 to 15%; PVWatts' own default is 14% (with 3% shading inside it).</small>
+				<small class="hint">Soiling, mismatch, wiring, connections, light-induced degradation, nameplate and availability together. Not shading: that is per array (trees on the site layout, modeled, plus typed). OpenSolar's proposals used about 13 to 15%. PVWatts' own default is 14% with 3% of it for shading; its defaults without shading come to about 11.4%.</small>
 			</label>
 			<label>Bare-branch shade (%) <input type="text" name="settings[production_bare_branch_pct]" value="<?= e($n($s('production_bare_branch_pct'), 2)) ?>" inputmode="decimal" <?= $dis ?>>
-				<small class="hint">For trees drawn on the site layout: the share of direct sun a deciduous tree still blocks with its leaves off, November through March. Evergreens and leafy trees block all of it.</small>
+				<small class="hint">For trees drawn on the site layout: the share of direct sun a deciduous tree still blocks with its leaves off, in the months below. Evergreens and leafy trees block all of it.</small>
+			</label>
+			<label>Leaf-off from
+				<select name="settings[production_leaf_off_from]" <?= $dis ?>>
+					<?php foreach (App\Layout::MONTHS as $mn => $mname): ?><option value="<?= $mn ?>"<?= (int) $s('production_leaf_off_from') === $mn ? ' selected' : '' ?>><?= e($mname) ?></option><?php endforeach; ?>
+				</select>
+			</label>
+			<label>Leaf-off through
+				<select name="settings[production_leaf_off_to]" <?= $dis ?>>
+					<?php foreach (App\Layout::MONTHS as $mn => $mname): ?><option value="<?= $mn ?>"<?= (int) $s('production_leaf_off_to') === $mn ? ' selected' : '' ?>><?= e($mname) ?></option><?php endforeach; ?>
+				</select>
+				<small class="hint">The months deciduous trees are bare (both included).</small>
 			</label>
 			<label>Optimizer loss (%) <input type="text" name="settings[production_optimizer_loss]" value="<?= e($n($s('production_optimizer_loss'), 2)) ?>" inputmode="decimal" <?= $dis ?>>
 				<small class="hint">Only on systems with module optimizers. OpenSolar used 1.2 to 1.4%.</small>

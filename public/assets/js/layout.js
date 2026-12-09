@@ -468,7 +468,7 @@
 	// Shapes match bin/shade.py: a deciduous crown is an ellipsoid from 35% of the height to the top;
 	// an evergreen is a cone from 10% of the height to the top. x east, y south, z up, meters.
 	const FT = 0.3048;
-	const SH = cfg.shade || { other: 14, bare: 75, heights: { roof: 3.048, ground: 0.9144, tracker: 2.4384 }, leafOff: [11, 12, 1, 2, 3] };
+	const SH = cfg.shade || { other: 14, bare: 75, heights: { roof: 3.048, ground: 0.9144, tracker: 3.6576 }, leafOff: [11, 12, 1, 2, 3], leafText: 'November through March' };
 	const ftText = (m) => Math.round(m / FT) + ' ft';
 	const heightOf = (a) => (a.h !== null && a.h !== undefined ? a.h : SH.heights[a.mount] || SH.heights.roof);
 	const treeAt = (key) => S.trees.find((t) => t.key === key);
@@ -1417,13 +1417,13 @@
 		}
 		drawTreeSide();
 	};
-	// What goes into an array's shading, said plainly: the trees (modeled at the last save), the typed
-	// percent, and the general allowance inside the standard losses
+	// What goes into an array's shading, said as Production::shadeLayers says it: the trees (modeled at
+	// the last save) plus the typed percent, on top of the system losses, which don't count shading
 	const shadeLayers = (a) => {
 		const typed = Math.max(0, Number(a.shade) || 0);
-		const std = 'about 3% for general shading inside the ' + SH.other + '% standard losses';
+		const std = 'the ' + SH.other + '% system losses, which don\'t count shading';
 		if (!S.trees.length) {
-			return typed ? 'Shading: typed ' + typed + '%, on top of ' + std + '.' : 'No shading beyond ' + std + '.';
+			return typed ? 'Shading: typed ' + typed + '%, on top of ' + std + '.' : 'No shading; ' + std + ' either.';
 		}
 		if (dirty || a.tree === undefined || a.tree === null) {
 			return 'Shading: trees calculated when you save' + (typed ? ' + typed ' + typed + '%' : '') + ', on top of ' + std + '.';
@@ -1460,7 +1460,7 @@
 		set('tsel-wy', String(Math.round(2 * t.ry / FT)));
 		$('tsel-note').textContent = t.kind === 'evergreen'
 			? 'Modeled as a cone from near the ground to the top; it shades all year.'
-			: 'Modeled as a rounded crown from about a third of its height to the top; bare November through March, still blocking ' + SH.bare + '% of direct sun.';
+			: 'Modeled as a rounded crown from about a third of its height to the top; bare ' + SH.leafText + ', still blocking ' + SH.bare + '% of direct sun.';
 	};
 	// A face's pitch into the toolbar, for arrays drawn next (an existing array picks its face in its own settings)
 	const usePitch = (i) => {

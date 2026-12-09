@@ -21,10 +21,31 @@ final class Layout
 	public const MAX_MEASURES = 100;
 	public const MAX_TREES = 100;
 	public const TREE_KINDS = ['deciduous' => 'Deciduous', 'evergreen' => 'Evergreen'];
-	/** An array's height when none is typed (meters): a roof's lowest edge about a one-story eave, a ground mount's about 3 ft, a tracker's center about 8 ft. */
-	public const DEFAULT_HEIGHT = ['roof' => 3.048, 'ground' => 0.9144, 'tracker' => 2.4384];
-	/** Months deciduous trees are bare (November through March). */
-	public const LEAF_OFF = [11, 12, 1, 2, 3];
+	/** An array's height when none is typed (meters): a roof's lowest edge about a one-story eave, a ground mount's about 3 ft, a tracker's center 12 ft (a safe low end). */
+	public const DEFAULT_HEIGHT = ['roof' => 3.048, 'ground' => 0.9144, 'tracker' => 3.6576];
+	public const MONTHS = [1 => 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+	/** Months deciduous trees are bare, from the Sales rates (default November through March), wrapping past December. */
+	public static function leafOff(): array
+	{
+		$from = max(1, min(12, (int) Presales::num('production_leaf_off_from')));
+		$to = max(1, min(12, (int) Presales::num('production_leaf_off_to')));
+		$out = [];
+		for ($m = $from; ; $m = $m % 12 + 1) {
+			$out[] = $m;
+			if ($m === $to || count($out) === 12) {
+				break;
+			}
+		}
+		return $out;
+	}
+
+	/** "November through March" */
+	public static function leafOffText(): string
+	{
+		$m = self::leafOff();
+		return count($m) === 1 ? self::MONTHS[$m[0]] : self::MONTHS[$m[0]] . ' through ' . self::MONTHS[end($m)];
+	}
 	private const EARTH = 156543.03392804097;   // meters per pixel at zoom 0 on the equator (256 px tiles)
 	/** Width over height of the proposal's aerial box (7.3 by 3.1 in); the layout page's proposal view frame uses it too. */
 	public const PROPOSAL_ASPECT = 7.3 / 3.1;
@@ -428,13 +449,13 @@ final class Layout
 		$kinds = implode(', ', array_filter([$dec ? $dec . ' deciduous' : null, $ever ? $ever . ' evergreen' : null]));
 		return 'Modeled from ' . count($trees) . ' ' . (count($trees) === 1 ? 'tree' : 'trees') . ' drawn on the site layout (' . $kinds . '): the sun\'s position every hour of the site\'s typical weather year, '
 			. 'traced from points on each panel past each tree, with the panels\' bypass-diode sections and the light from the open sky counted'
-			. ($dec ? '; deciduous trees bare November through March, still blocking ' . rtrim(rtrim(number_format(Presales::num('production_bare_branch_pct'), 1), '0'), '.') . '% of direct sun' : '') . '.';
+			. ($dec ? '; deciduous trees bare ' . self::leafOffText() . ', still blocking ' . rtrim(rtrim(number_format(Presales::num('production_bare_branch_pct'), 1), '0'), '.') . '% of direct sun' : '') . '.';
 	}
 
 	/** The settings bin/shade.py applies to deciduous trees: bare-branch share and leaf-off months. */
 	public static function shadeSettings(): array
 	{
-		return ['bare' => max(0.0, min(100.0, Presales::num('production_bare_branch_pct'))) / 100, 'leaf_off' => self::LEAF_OFF];
+		return ['bare' => max(0.0, min(100.0, Presales::num('production_bare_branch_pct'))) / 100, 'leaf_off' => self::leafOff()];
 	}
 
 	/**

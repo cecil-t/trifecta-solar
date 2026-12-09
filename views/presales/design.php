@@ -504,7 +504,7 @@ $prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 					</table>
 				</div>
 				<?php $anyTree = (bool) array_filter($arrays, static fn ($x) => ($x['tree_shading_pct'] ?? null) !== null); ?>
-				<p class="hint mt-xs">Shade % is <?= $anyTree ? 'the trees\' modeled shading plus the typed shading' : 'the typed shading' ?>, on top of about 3% for general shading inside the <?= e(rtrim(rtrim(number_format(Presales::num('production_other_loss'), 1), '0'), '.')) ?>% standard losses.<?= $anyTree ? ' ' . e(App\Layout::treeMethod($layoutData)) : '' ?></p>
+				<p class="hint mt-xs">Shade % is <?= $anyTree ? 'the trees\' modeled shading plus the typed shading' : 'the typed shading' ?>, on top of the <?= e(rtrim(rtrim(number_format(Presales::num('production_other_loss'), 1), '0'), '.')) ?>% system losses, which don't count shading.<?= $anyTree ? ' ' . e(App\Layout::treeMethod($layoutData)) : '' ?></p>
 			<?php else: ?>
 			<?php if ($nDrawn && $nDrawn < count($arrays)): ?>
 				<p class="hint text-red mb-xs">Both drawn and typed arrays count toward the panels. Remove any typed array the drawing replaces.</p>
