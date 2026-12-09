@@ -36,13 +36,21 @@ final class DesignController
 		$depositClass = Presales::depositClass($o['customer_type'], (bool) $o['is_agricultural']);
 		$prodIn = Production::inputs($o, $lines, $arrays, $calc);
 		$saved = Designs::calc($d, Designs::lines($id), Designs::arrays($id));
+		$project = $o['project_id'] ? Db::one('SELECT id, project_number, name FROM projects WHERE id = ?', [(int) $o['project_id']]) : null;
+		// Opened from its project (?from=project): the back link returns to the project, and keeps doing
+		// so through the site layout, proposal, summary and saves until the opportunity page is opened
+		if ($project && ($_GET['from'] ?? '') === 'project') {
+			$_SESSION['sheet_from_project'][$oppId] = (int) $project['id'];
+		}
+		$backProject = $project && (int) ($_SESSION['sheet_from_project'][$oppId] ?? 0) === (int) $project['id'] ? $project : null;
 		View::render('presales/design', [
+			'backProject' => $backProject,
 			'prodIn' => $prodIn, 'prod' => Production::saved($d),
 			'sav' => Savings::forDesign($o, $d, Designs::lines($id), $saved),
 			'contacts' => $o['customer_id'] ? Db::all("SELECT * FROM contacts WHERE owner_type = 'organization' AND owner_id = ? AND is_active = 1 ORDER BY is_primary DESC, name", [(int) $o['customer_id']]) : [],
 			'title' => $d['name'] . ' - ' . $o['name'],
 			'locked' => SoldProject::locked($o, $d),
-			'project' => $o['project_id'] ? Db::one('SELECT id, project_number, name FROM projects WHERE id = ?', [(int) $o['project_id']]) : null,
+			'project' => $project,
 			'o' => $o, 'd' => $d, 'lines' => $lines, 'arrays' => $arrays, 'calc' => $calc,
 			'flags' => self::flags($lines, $d, $calc),
 			'trenchView' => self::trenchView($calc),

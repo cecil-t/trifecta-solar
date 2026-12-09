@@ -9,6 +9,7 @@ use App\Projects;
  *
  * @var array $o               opportunity
  * @var array $d               design row
+ * @var array|null $backProject  the project to go back to when the sheet was opened from it
  * @var array $lines           saved lines (or as typed after a failed save)
  * @var array $arrays
  * @var array $calc            Pricing::calculate() + warranty_summary
@@ -144,8 +145,8 @@ $prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 </div>
 <div class="project-head">
 	<div>
-		<?php if (($_GET['from'] ?? '') === 'project' && $project): // opened from the project page ?>
-			<a href="/projects/<?= (int) $project['id'] ?>" class="back">&larr; <?= e($project['project_number'] . ' ' . $project['name']) ?></a>
+		<?php if ($backProject): // opened from the project page (DesignController::show) ?>
+			<a href="/projects/<?= (int) $backProject['id'] ?>" class="back">&larr; <?= e($backProject['project_number'] . ' ' . $backProject['name']) ?></a>
 		<?php else: ?>
 			<a href="/presales/<?= (int) $o['id'] ?>" class="back">&larr; <?= e($o['name']) ?></a>
 		<?php endif; ?>

@@ -204,6 +204,7 @@ final class PresalesController
 
 	public function show(int $id): void
 	{
+		unset($_SESSION['sheet_from_project'][$id]);   // its build sheets go back here again, not to the project
 		$o = Db::one(
 			'SELECT o.*, c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email,
 				u.name AS salesperson_name, p.project_number, p.name AS project_name, ut.name AS utility_name,
