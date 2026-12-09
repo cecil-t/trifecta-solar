@@ -27,7 +27,10 @@ $price = (float) $calc['price'];
 $hasInc = $r && $r['incentives'];
 $netCost = $r ? $r['net_cost'] : $price;
 $site = trim(implode(', ', array_filter([$o['site_street'], $o['site_city']])) . ' ' . trim(($o['site_state'] ?? '') . ' ' . ($o['site_zip'] ?? '')));
-$salesLine = $sales ? implode(' · ', array_filter([$sales['name'], $sales['phone'] ?? '', $sales['email'] ?? ''])) : '';
+// The proposal's contact first, then the customer record, for each of phone and email
+$custPhone = trim((string) (($contact['phone'] ?? '') ?: ($customer['phone'] ?? '')));
+$custEmail = trim((string) (($contact['email'] ?? '') ?: ($customer['email'] ?? '')));
+$salesLine = $sales ?implode(' · ', array_filter([$sales['name'], $sales['phone'] ?? '', $sales['email'] ?? ''])) : '';
 $termsVersion = $terms['version']['id'] ?? null;
 $rateSrc = Savings::rateSource($o);   // the rate from the bill when entered, else the OpenEI rate
 $facts = $rateSrc['facts'] ?? null;
@@ -61,6 +64,8 @@ $incNote = $hasInc ? '<p class="footnote"><sup>*</sup> Includes the incentives l
 			<div class="cover-name"><?= e($customerName) ?></div>
 			<?php if ($attn): ?><div>Attn: <?= e($attn) ?></div><?php endif; ?>
 			<?php if ($site !== ''): ?><div><?= e($site) ?></div><?php endif; ?>
+			<?php if ($custPhone !== ''): ?><div><?= e($custPhone) ?></div><?php endif; ?>
+			<?php if ($custEmail !== ''): ?><div><?= e($custEmail) ?></div><?php endif; ?>
 			<?php if (!empty($d['tax_exempt'])): ?><div class="pill">Tax exempt</div><?php endif; ?>
 		</div>
 		<div>
