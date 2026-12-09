@@ -41,7 +41,7 @@ final class ReportController
 	/** Material status on the Material planning report. */
 	public const MATERIAL_STATUS = ['received' => 'Received', 'on_order' => 'On order', 'not_ordered' => 'Not yet ordered'];
 
-	/** The reports this user may open (Opportunities is for salespeople and admins). */
+	/** The reports this user may open (everyone uses Sales now, so all of them). */
 	public static function visibleReports(): array
 	{
 		$out = self::REPORTS;
@@ -672,11 +672,11 @@ final class ReportController
 
 	// ------------------------------------------------------------------ opportunities
 
-	/** Sales pipeline. Admins see everyone (or one salesperson); a salesperson sees their own. */
+	/** Sales pipeline. Admins and office staff see everyone (or one salesperson); a salesperson sees their own. */
 	public function opportunities(): void
 	{
 		\App\Presales::requireUse();
-		$admin = \App\Auth::isAdmin();
+		$admin = \App\Presales::seesAll();
 		$f = $this->filters('ytd', false, $admin);
 		if (!$admin) {
 			$f['sales'] = (int) \App\Auth::id();

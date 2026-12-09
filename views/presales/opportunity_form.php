@@ -7,7 +7,7 @@ use App\Projects;
  * @var int|null $id
  * @var array    $customers  id, name
  * @var array    $users      salespeople and admins: id, name
- * @var bool     $canAssign  admins pick the salesperson; a salesperson's opportunities are their own
+ * @var bool     $canAssign  admins and office staff pick the salesperson; a salesperson's opportunities are their own
  * @var array    $municipalities
  * @var array    $counties
  * @var bool     $billReader  Read a bill is set up (Claude API key)
@@ -68,7 +68,7 @@ $isNew = $id === null;
 							<option value="<?= (int) $u['id'] ?>" <?= $sel($v('salesperson_id'), $u['id']) ?>><?= e($u['name']) ?></option>
 						<?php endforeach; ?>
 					</select>
-					<small class="hint">Only that salesperson and admins see this opportunity.</small>
+					<small class="hint">Other salespeople don't see this opportunity; admins and office staff do.</small>
 				</label>
 			<?php else: ?>
 				<div class="checkfield">

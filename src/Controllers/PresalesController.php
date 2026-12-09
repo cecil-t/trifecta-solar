@@ -54,8 +54,8 @@ final class PresalesController
 			$status = 'all';
 		}
 		[$vis, $params] = Presales::visibleWhere();
-		// Admins can narrow the list to one salesperson (salespeople only see their own anyway)
-		$person = Auth::isAdmin() ? max(0, (int) ($_GET['sales'] ?? 0)) : 0;
+		// Anyone who sees every opportunity can narrow the list to one salesperson (salespeople only see their own)
+		$person = Presales::seesAll() ? max(0, (int) ($_GET['sales'] ?? 0)) : 0;
 		if ($person) {
 			$vis .= ' AND o.salesperson_id = ?';
 			$params[] = $person;
@@ -90,7 +90,7 @@ final class PresalesController
 			$counts[$r['status']] = (int) $r['n'];
 			$counts['all'] += (int) $r['n'];
 		}
-		$people = Auth::isAdmin()
+		$people = Presales::seesAll()
 			? Db::all('SELECT id, name FROM users WHERE is_active = 1 AND (is_sales = 1 OR is_admin = 1)
 				OR id IN (SELECT salesperson_id FROM presales_opportunities WHERE salesperson_id IS NOT NULL) ORDER BY name')
 			: [];
@@ -138,7 +138,7 @@ final class PresalesController
 			'customers' => Projects::orgs('customer'), 'utilities' => Projects::utilities(),
 			'municipalities' => Projects::municipalities(), 'counties' => Projects::counties(),
 			'users' => Db::all('SELECT id, name, initials FROM users WHERE is_active = 1 AND (is_sales = 1 OR is_admin = 1) ORDER BY name'),
-			'canAssign' => Auth::isAdmin(),
+			'canAssign' => Presales::seesAll(),
 			'billReader' => Claude::configured(), 'webRequest' => $webRequest, 'autoFields' => $autoFields,
 		]);
 	}
@@ -440,8 +440,8 @@ final class PresalesController
 		$profile = (string) ($_POST['usage_profile'] ?? '');
 		$profile = isset(\App\Savings::PROFILES[$profile]) ? $profile : null;
 		$sales = (int) ($_POST['salesperson_id'] ?? 0);
-		// Only admins assign or reassign the salesperson; a salesperson's own opportunities stay theirs
-		if (!Auth::isAdmin()) {
+		// Admins and office staff assign or reassign the salesperson; a salesperson's own opportunities stay theirs
+		if (!Presales::seesAll()) {
 			$sales = $id ? (int) Db::value('SELECT salesperson_id FROM presales_opportunities WHERE id = ?', [$id]) : (int) Auth::id();
 		}
 		$type = (string) ($_POST['customer_type'] ?? '');

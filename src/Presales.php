@@ -167,11 +167,20 @@ final class Presales
 		self::$settings = null;
 	}
 
-	/** Pre-Sales opportunities are for salespeople (their own) and admins (all). */
+	/**
+	 * Everyone signed in uses Sales. Salespeople (Sales checkbox, not admin) see only their own
+	 * opportunities until they sell; everyone else (admins, office staff) sees them all.
+	 */
 	public static function canUse(): bool
 	{
+		return Auth::user() !== null;
+	}
+
+	/** Whether the current user sees every opportunity (and assigns the salesperson): anyone but a salesperson. */
+	public static function seesAll(): bool
+	{
 		$u = Auth::user();
-		return Auth::isAdmin() || !empty($u['is_sales']);
+		return Auth::isAdmin() || ($u !== null && empty($u['is_sales']));
 	}
 
 	public static function requireUse(): void
@@ -192,20 +201,19 @@ final class Presales
 			&& (trim((string) ($o['site_city'] ?? '')) !== '' || trim((string) ($o['site_zip'] ?? '')) !== '');
 	}
 
-	/** A salesperson sees an opportunity they are the salesperson on or created; admins see all. */
+	/** A salesperson sees an opportunity they are the salesperson on or created; everyone else sees all. */
 	public static function canSee(array $o): bool
 	{
-		if (Auth::isAdmin()) {
+		if (self::seesAll()) {
 			return true;
 		}
-		$u = Auth::user();
-		return !empty($u['is_sales']) && in_array(Auth::id(), [(int) $o['salesperson_id'], (int) $o['created_by']], true);
+		return Auth::user() !== null && in_array(Auth::id(), [(int) $o['salesperson_id'], (int) $o['created_by']], true);
 	}
 
 	/** SQL condition (on alias o) limiting a list to what the current user may see, with its parameters. */
 	public static function visibleWhere(): array
 	{
-		return Auth::isAdmin() ? ['1 = 1', []] : ['(o.salesperson_id = ? OR o.created_by = ?)', [Auth::id(), Auth::id()]];
+		return self::seesAll() ? ['1 = 1', []] : ['(o.salesperson_id = ? OR o.created_by = ?)', [Auth::id(), Auth::id()]];
 	}
 
 	/** Only admins change the buildsheet rates. */
