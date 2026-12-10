@@ -753,10 +753,14 @@ final class Layout
 				$diff[] = 'shading ' . ($old['shading_pct'] === null ? 'none' : (float) $old['shading_pct'] . '%') . ' to ' . ($row['shading_pct'] === null ? 'none' : $row['shading_pct'] . '%');
 			}
 			$oldTree = $old['tree_shading_pct'] ?? null;
-			if (($oldTree === null) !== ($row['tree_shading_pct'] === null) || abs((float) $oldTree - (float) $row['tree_shading_pct']) >= 0.05) {
+			// A first calculation that finds no shade ("none" to 0%) is saved without a mention
+			$treeZero = abs((float) $oldTree) < 0.05 && abs((float) $row['tree_shading_pct']) < 0.05;
+			$treeMoved = ($oldTree === null) !== ($row['tree_shading_pct'] === null) || abs((float) $oldTree - (float) $row['tree_shading_pct']) >= 0.05;
+			if ($treeMoved && !$treeZero) {
 				$diff[] = 'tree shading ' . ($oldTree === null ? 'none' : (float) $oldTree . '%') . ' to ' . ($row['tree_shading_pct'] === null ? 'none' : $row['tree_shading_pct'] . '%');
 			}
-			$quiet = (string) $old['material'] !== (string) $row['material'] || (string) $old['shading_note'] !== (string) $row['shading_note'];
+			$quiet = (string) $old['material'] !== (string) $row['material'] || (string) $old['shading_note'] !== (string) $row['shading_note']
+				|| ($treeMoved && $treeZero);
 			if ($diff || $quiet) {
 				Db::update('presales_design_arrays', (int) $old['id'], $row);
 			}
