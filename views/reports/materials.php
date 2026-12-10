@@ -54,7 +54,7 @@ $summary = count($rows) . ' project' . (count($rows) === 1 ? '' : 's') . ': '
 			<?php foreach ($rows as $r): $p = $r['p']; $s = $r['step']; $total = array_sum(array_column($r['equipment'], 'amount')); ?>
 				<tr>
 					<td>
-						<a href="/projects/<?= (int) $p['id'] ?>"><strong><?= e($p['project_number']) ?></strong> <?= e((string) ($p['customer_name'] ?: $p['name'])) ?></a>
+						<a href="/projects/<?= (int) $p['id'] ?>"><strong><?= e($p['project_number']) ?></strong> <?= e($p['name']) ?></a>
 						<?php if ($address($p) !== ''): ?><div class="small"><?= e($address($p)) ?></div><?php endif; ?>
 					</td>
 					<?php if ($kind): ?>
