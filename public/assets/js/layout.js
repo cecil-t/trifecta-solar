@@ -995,10 +995,9 @@
 			for (const [r, c] of a.cells) {
 				total++;
 				const p = panelCenter(a, g, r, c, lyLow);
-				const hit = active.find((t) => hitsTree(p, s, t));
-				if (hit) {
+				if (active.some((t) => hitsTree(p, s, t))) {
 					shaded++;
-					el('rect', { x: c * g.su, y: r * g.sv, width: g.u, height: g.v, class: 'panel-shaded' + (bare && hit.kind !== 'evergreen' ? ' is-bare' : '') }, grp);
+					el('rect', { x: c * g.su, y: r * g.sv, width: g.u, height: g.v, class: 'panel-shaded' }, grp);
 				}
 			}
 		}
@@ -1007,7 +1006,7 @@
 		const mm = S.shadow.min % 60;
 		const clock = ((h + 11) % 12 + 1) + ':' + String(mm).padStart(2, '0') + (h < 12 ? ' AM' : ' PM');
 		$('shadow-note').textContent = mo + '/' + d + ' ' + clock + ' standard time: sun ' + Math.round(sun.el) + '° up, in the ' + short(sun.az)
-			+ '. ' + shaded + ' of ' + total + ' panels shaded (at their centers).' + (bare && S.trees.some((t) => t.kind !== 'evergreen') ? ' Deciduous trees are bare this month (lighter: about ' + SH.bare + '% shade).' : '');
+			+ '. ' + shaded + ' of ' + total + ' panels shaded (at their centers).';
 	};
 	let labelLayer = null;
 	const drawLabels = () => {

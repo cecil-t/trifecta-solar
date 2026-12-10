@@ -2077,7 +2077,6 @@ input.is-auto, select.is-auto { background: #fff7dd; border-color: #e7b84a; box-
 .layout-svg .tree-handle-ns { cursor: ns-resize; }
 .layout-svg .tree-shadow { fill: #000; fill-opacity: .32; pointer-events: none; }
 .layout-svg .panel-shaded { fill: #000; fill-opacity: .55; pointer-events: none; }
-.layout-svg .panel-shaded.is-bare { fill-opacity: .35; }
 .layout-svg[data-tool="tree"] { cursor: copy; }
 .shadow-bar { position: absolute; left: .6rem; right: .6rem; bottom: 2.4rem; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; background: rgba(16, 32, 40, .9); color: #fff; padding: .4rem .6rem; border-radius: 6px; }
 .shadow-bar label { flex-direction: row; align-items: center; gap: .35rem; color: #fff; font-weight: 600; margin: 0; }
