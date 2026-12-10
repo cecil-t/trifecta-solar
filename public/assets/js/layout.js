@@ -570,12 +570,30 @@
 		return lower.concat(upper);
 	};
 	// A panel's center in 3D: fixed arrays rise from their lowest edge by their tilt; a tracker's at its center height
-	const panelCenter = (a, g, r, c, lyLow) => {
+	// A point on a panel, f of the way up its slope (0.5 is its center)
+	const panelCenter = (a, g, r, c, lyLow, f = 0.5) => {
 		const lx = c * g.su + g.u / 2;
-		const ly = r * g.sv + g.v / 2;
+		const ly = r * g.sv + g.v * f;
 		const [x, y] = toMap(a, lx, ly);
 		const z = a.mount === 'tracker' ? heightOf(a) : heightOf(a) + (ly - lyLow) * Math.tan(a.pitch * RAD);
 		return [x, y, z];
+	};
+	// A tree's shadow on an array's surface (plan polygon), or null when none reaches it. Each crown
+	// point above the surface is moved away from the sun until it meets the surface: z = height + (ly
+	// - lyLow) tan(tilt), with ly the distance up the array (a tracker is level at its height).
+	const shadowOnArray = (t, a, lyLow, s) => {
+		const tan = a.mount === 'tracker' ? 0 : Math.tan(a.pitch * RAD);
+		const th = a.az * RAD;
+		const dly = -s[0] * Math.sin(th) + s[1] * Math.cos(th);
+		const den = tan * dly - s[2];
+		if (den >= 0) return null;   // the sun is behind the surface
+		const out = [];
+		for (const p of crownPoints(t)) {
+			const ly = toArr(a, p[0], p[1])[1];
+			const tt = (heightOf(a) + (ly - lyLow) * tan - p[2]) / den;
+			if (tt > 0) out.push([p[0] - tt * s[0], p[1] - tt * s[1]]);
+		}
+		return out.length >= 3 ? hull(out) : null;
 	};
 	// The shadow view's sun, or null when it is off or the sun is down
 	const shadowSun = () => {
@@ -1010,20 +1028,34 @@
 		shadeMarks = el('g', { class: 'shade-marks' }, L.arrays);
 		let shaded = 0;
 		let total = 0;
-		for (const a of S.arrays) {
-			if (!a.cells.length) continue;
+		S.arrays.forEach((a, ai) => {
+			if (!a.cells.length) return;
 			const g = grid(a);
 			const lyLow = Math.min(...a.cells.map((x) => x[0])) * g.sv;
-			const grp = el('g', { transform: 'translate(' + a.x + ' ' + a.y + ') rotate(' + a.az + ')' }, shadeMarks);
+			const tf = 'translate(' + a.x + ' ' + a.y + ') rotate(' + a.az + ')';
+			const grp = el('g', { transform: tf }, shadeMarks);
 			for (const [r, c] of a.cells) {
 				total++;
-				const p = panelCenter(a, g, r, c, lyLow);
-				if (active.some((t) => hitsTree(p, s, t))) {
+				// Shaded when the lower, middle or upper third of the panel is (a point at the middle of each)
+				if ([1 / 6, 0.5, 5 / 6].some((f) => {
+					const p = panelCenter(a, g, r, c, lyLow, f);
+					return active.some((t) => hitsTree(p, s, t));
+				})) {
 					shaded++;
 					el('rect', { x: c * g.su, y: r * g.sv, width: g.u, height: g.v, class: 'panel-shaded' }, grp);
 				}
 			}
-		}
+			// The trees' shadows where they fall on this array, clipped to its panels
+			const polys = active.map((t) => shadowOnArray(t, a, lyLow, s)).filter(Boolean);
+			if (!polys.length) return;
+			const id = 'shade-clip-' + ai;
+			const clip = el('clipPath', { id }, shadeMarks);
+			el('path', { transform: tf, d: a.cells.map(([r, c]) => 'M' + c * g.su + ' ' + r * g.sv + 'h' + g.u + 'v' + g.v + 'h' + -g.u + 'z').join('') }, clip);
+			const cg = el('g', { 'clip-path': 'url(#' + id + ')' }, shadeMarks);
+			for (const poly of polys) {
+				el('polygon', { points: poly.map((p) => p[0] + ',' + p[1]).join(' '), class: 'array-shadow' }, cg);
+			}
+		});
 		shadowInfo(sun, shaded, total, S.trees.length ? null : 'No trees yet: use Add tree.');
 	};
 	let labelLayer = null;
