@@ -499,7 +499,7 @@ final class ReportController
 	 * Material planning: one Materials step (Panels, Inverters...) on every active project, for
 	 * forecast meetings with a supplier. One list: Pre-Install, then Installation, then on hold.
 	 * Closeout, completed and cancelled projects are left out (materials are long settled), and so
-	 * are steps marked Not needed. Received = the step's completed date, On order = its ordered
+	 * are steps marked Not needed (or under a Materials step marked Not needed). Received = the step's completed date, On order = its ordered
 	 * date, otherwise not yet ordered; the target date shows as the ETA.
 	 * Panels, inverters and batteries list the project's system equipment.
 	 */
@@ -603,13 +603,14 @@ final class ReportController
 		$materials = null;
 		foreach ($tasks as $t) {
 			if ($t['parent_id'] === null && $t['name'] === 'Materials') {
-				$materials = (int) $t['id'];
+				$materials = $t;
 				break;
 			}
 		}
 		foreach ($tasks as $t) {
-			if ($materials !== null && (int) $t['parent_id'] === $materials && mb_strtolower($t['name']) === mb_strtolower($type)) {
-				return $t;
+			if ($materials !== null && (int) $t['parent_id'] === (int) $materials['id'] && mb_strtolower($t['name']) === mb_strtolower($type)) {
+				// Materials marked Not needed as a whole takes its sub-steps with it
+				return (string) $materials['needed'] === '0' ? ['needed' => '0'] + $t : $t;
 			}
 		}
 		return null;
