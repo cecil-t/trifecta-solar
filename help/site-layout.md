@@ -21,7 +21,7 @@ Draw the panels on the satellite view. Made for a computer screen, not a phone.
 ## Shadows
 
 - **Shadows** shows where the trees' shade falls at the **Winter solstice** (the worst case), an **Equinox** or the **Summer solstice**, at any time of day. Times are standard time all year.
-- Gray on the ground is the shadow at ground level. On an array, a dashed white line marks where the shadow falls on the panels at their height and tilt.
+- Gray on the ground is the shadow at ground level. On an array, a dashed white line marks where the shadow falls on the panels at their height and tilt. A tracker is shown turned to face the sun, as the yearly calculation turns it.
 - Dark panels are shaded: the middle of their lower, middle or upper third is in shade. **Panels** counts them.
 - It is a picture of one moment. The yearly percentages come from saving.
 
