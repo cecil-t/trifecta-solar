@@ -19,6 +19,8 @@ final class Layout
 	public const MAX_ARRAYS = 60;
 	public const MAX_PANELS = 20000;
 	public const MAX_MEASURES = 100;
+	/** Version of bin/shade.py's tree shapes. Raise it when they change, so saved layouts and production runs calculate again (2: evergreens are paraboloids, 2026-12-09). */
+	public const SHADE_MODEL = 2;
 	public const MAX_TREES = 100;
 	public const TREE_KINDS = ['deciduous' => 'Deciduous', 'evergreen' => 'Evergreen'];
 	/** An array's height when none is typed (meters): a roof's lowest edge about a one-story eave, a ground mount's about 3 ft, a tracker's center 12 ft (a safe low end). */
@@ -455,7 +457,7 @@ final class Layout
 	/** The settings bin/shade.py applies to deciduous trees: bare-branch share and leaf-off months. */
 	public static function shadeSettings(): array
 	{
-		return ['bare' => max(0.0, min(100.0, Presales::num('production_bare_branch_pct'))) / 100, 'leaf_off' => self::leafOff()];
+		return ['model' => self::SHADE_MODEL, 'bare' => max(0.0, min(100.0, Presales::num('production_bare_branch_pct'))) / 100, 'leaf_off' => self::leafOff()];
 	}
 
 	/**
