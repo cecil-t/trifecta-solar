@@ -314,6 +314,11 @@ final class Production
 			// Model changes for arrays off a roof (trackers dual-axis, PVWatts bifacial) mark those estimates out of date
 			$keyParts[] = 'off-roof-2';
 		}
+		if ($mlpe === 'none') {
+			// String inverters: SAM's detailed model now splits the panels into strings that add up to
+			// the real count (it could hold a few more or fewer), so those estimates are out of date
+			$keyParts[] = 'strings-2';
+		}
 		return ['missing' => [], 'notes' => $notes, 'request' => $request,
 			'key' => substr(sha1(json_encode($keyParts)), 0, 16)];
 	}

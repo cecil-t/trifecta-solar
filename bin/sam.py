@@ -391,6 +391,28 @@ def inverter_source(src):
 		'vdco': row['inv_snl_vdco'], 'mppt_low': row['inv_snl_mppt_low'], 'mppt_high': row['inv_snl_mppt_hi'], 'label': name}
 
 
+def string_layout(modules, vmp, vdco, mppt_low, mppt_high):
+	"""Equal strings that add up to exactly `modules` for a string inverter: (per_string, strings).
+	Of the splits that do, the one whose string voltage is nearest the inverter's nominal DC voltage,
+	preferring splits inside its MPPT window. A count with no workable split (a prime number, say)
+	gets the nearest rounding; the caller scales the result by modules / (per_string * strings)."""
+	ideal = max(1.0, vdco / vmp)
+	best = None
+	for n in range(1, modules + 1):
+		if modules % n:
+			continue
+		per = modules // n
+		inside = mppt_low <= per * vmp <= mppt_high if mppt_high > mppt_low else True
+		off = abs(per - ideal) / ideal
+		key = (0 if inside else 1, off)
+		if off <= 0.35 and (best is None or key < best[0]):
+			best = (key, per, n)
+	if best:
+		return best[1], best[2]
+	per = max(1, round(ideal))
+	return per, max(1, round(modules / per))
+
+
 def tree_group(tree, g, arrays, strings, per_string):
 	"""A SAM group's hourly tree shading from its arrays: the module-weighted beam share (%) per
 	weather row, the diffuse share (%), and for a string inverter (strings > 0) each string's shaded
@@ -549,8 +571,9 @@ def system(req):
 		elif fixed_v:
 			per_string, strings = g['modules'], 1
 		else:
-			per_string = max(1, round(inv['vdco'] / mod['vmp']))
-			strings = max(1, round(g['modules'] / per_string))
+			per_string, strings = string_layout(g['modules'], mod['vmp'], inv['vdco'], inv['mppt_low'], inv['mppt_high'])
+		g['modeled'] = per_string * strings     # the panels SAM's detailed model holds for this group
+		g['layout'] = '%d string%s of %d' % (strings, '' if strings == 1 else 's', per_string) if not (mlpe == 'micro' or fixed_v) else None
 		tracker = g['mount'] == 'tracker'
 		g['gcr'] = 0.35 if tracker else (0.4 if g['mount'] != 'roof' else 0.9)
 		for k, v in (('modules_per_string', per_string), ('nstrings', strings), ('tilt', g['tilt']), ('azimuth', g['azimuth']),
@@ -595,12 +618,18 @@ def system(req):
 	m.execute()
 	# Each group's part of the year, by its subarray's DC output (the AC total split the same way)
 	dc = [sum(getattr(m.Outputs, 'subarray%d_dc_gross' % i)) for i in range(1, len(groups) + 1)]
-	for g, v in zip(groups, dc):
-		g['kwh_detailed'] = round(m.Outputs.annual_energy * v / sum(dc)) if sum(dc) > 0 else None
+	# A group SAM held with more or fewer panels than it has (no equal split) is scaled to its real count
+	part = [v * g['modules'] / g['modeled'] for g, v in zip(groups, dc)]
+	scale = sum(part) / sum(dc) if sum(dc) > 0 else 1.0
+	annual = m.Outputs.annual_energy * scale
+	for g, v in zip(groups, part):
+		g['kwh_detailed'] = round(annual * v / sum(part)) if sum(part) > 0 else None
 	detailed = {
 		'model': 'Pvsamv1 (SAM detailed PV)',
-		'annual_kwh': round(m.Outputs.annual_energy),
-		'monthly_kwh': monthly(m.Outputs.monthly_energy),
+		'annual_kwh': round(annual),
+		'monthly_kwh': monthly([v * scale for v in m.Outputs.monthly_energy]),
+		'strings': [g['layout'] for g in groups],
+		'scaled': round(scale, 4) if abs(scale - 1) > 1e-9 else None,
 		'clip_loss_percent': round(m.Outputs.annual_ac_inv_clip_loss_percent, 2),
 		'seconds': round(time.time() - t0, 2),
 	}
