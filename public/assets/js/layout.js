@@ -958,6 +958,29 @@
 			}
 		}
 	};
+	// The shadow bar's readouts: the day and time under the slider, the sun, the shaded panels, and a
+	// note in place of the last two when there is nothing to show
+	const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+	const POINTS16 = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+	const ZONES = { '-4': 'AST', '-5': 'EST', '-6': 'CST', '-7': 'MST', '-8': 'PST', '-9': 'AKST', '-10': 'HST' };
+	const shadowInfo = (sun, shaded, total, note) => {
+		const [, mo, d] = S.shadow.date.split('-').map(Number);
+		const h = Math.floor(S.shadow.min / 60);
+		const mm = S.shadow.min % 60;
+		const tz = ZONES[String(Math.round(S.origin.lon / 15))] || 'standard time';
+		$('shadow-at').textContent = MONTHS[mo - 1] + ' ' + d + ', ' + ((h + 11) % 12 + 1) + ':' + String(mm).padStart(2, '0') + (h < 12 ? ' AM ' : ' PM ') + tz;
+		$('shadow-at').title = 'Standard time all year (no daylight saving), as the yearly calculation uses';
+		$('shadow-sun').hidden = !sun;
+		$('shadow-panels').hidden = !sun || note !== null;
+		if (sun) {
+			$('shadow-sun-el').textContent = Math.round(sun.el) + '° up';
+			$('shadow-sun-az').textContent = Math.round(norm(sun.az)) % 360 + '° ' + POINTS16[Math.round(norm(sun.az) / 22.5) % 16];
+			$('shadow-panels-n').textContent = shaded + ' of ' + total;
+			$('shadow-panels').title = 'Panels with their center in shade';
+		}
+		$('shadow-note').hidden = note === null;
+		$('shadow-note').textContent = note || '';
+	};
 	// Ground shadows of the trees and, on the arrays, the panels in shade at the shadow view's time
 	let shadeMarks = null;
 	const drawShadows = () => {
@@ -971,7 +994,7 @@
 			return;
 		}
 		if (!sun) {
-			$('shadow-note').textContent = 'The sun is down at this time.';
+			shadowInfo(null, 0, 0, 'The sun is down at this time.');
 			return;
 		}
 		const s = sunVec(sun.az, sun.el);
@@ -1001,12 +1024,7 @@
 				}
 			}
 		}
-		const [, mo, d] = S.shadow.date.split('-').map(Number);
-		const h = Math.floor(S.shadow.min / 60);
-		const mm = S.shadow.min % 60;
-		const clock = ((h + 11) % 12 + 1) + ':' + String(mm).padStart(2, '0') + (h < 12 ? ' AM' : ' PM');
-		$('shadow-note').textContent = mo + '/' + d + ' ' + clock + ' standard time: sun ' + Math.round(sun.el) + '° up, in the ' + short(sun.az)
-			+ '. ' + shaded + ' of ' + total + ' panels shaded (at their centers).';
+		shadowInfo(sun, shaded, total, S.trees.length ? null : 'No trees yet: use Add tree.');
 	};
 	let labelLayer = null;
 	const drawLabels = () => {
@@ -1808,29 +1826,25 @@
 	onTree('tsel-wy', treeWidth('ry'));
 	$('tsel-copy').addEventListener('click', duplicateTree);
 	$('tsel-delete').addEventListener('click', removeTree);
-	// The shadow view: winter solstice to start, then any date and time (standard time)
+	// The shadow view: winter solstice to start, then an equinox or the summer solstice, any time
+	// of day (standard time). The year only labels the day: the sun's path repeats.
+	const shadowDay = (md) => new Date().getFullYear() + '-' + md;
 	const shadowOn = (on) => {
 		S.shadow.on = on;
 		if (on && !S.shadow.date) {
-			S.shadow.date = new Date().getFullYear() + '-12-21';
+			S.shadow.date = shadowDay($('shadow-day').value);
 		}
 		$('shadow-bar').hidden = !on;
 		$('btn-shadows').setAttribute('aria-pressed', on ? 'true' : 'false');
 		$('btn-shadows').classList.toggle('is-on', on);
-		$('shadow-date').value = S.shadow.date || '';
 		$('shadow-time').value = String(S.shadow.min);
 		drawArrays();
-		if (on && !S.trees.length) {
-			$('shadow-note').textContent = 'No trees yet: use Add tree.';
-		}
 	};
 	$('btn-shadows').addEventListener('click', () => shadowOn(!S.shadow.on));
 	$('shadow-close').addEventListener('click', () => shadowOn(false));
-	$('shadow-date').addEventListener('change', () => {
-		if (/^\d{4}-\d{2}-\d{2}$/.test($('shadow-date').value)) {
-			S.shadow.date = $('shadow-date').value;
-			drawArrays();
-		}
+	$('shadow-day').addEventListener('change', () => {
+		S.shadow.date = shadowDay($('shadow-day').value);
+		drawArrays();
 	});
 	$('shadow-time').addEventListener('input', () => {
 		S.shadow.min = Number($('shadow-time').value);
@@ -2502,6 +2516,6 @@
 	// A sold build sheet with a project is locked: the drawing can be looked at, not changed
 	if (cfg.locked) {
 		// The shadow view stays: it only looks
-		document.querySelectorAll('.layout-toolbar .tool:not([data-tool="select"]), #btn-roof, #btn-pview, #sel-copy, #sel-flip, #sel-delete, #msel-delete, #tsel-copy, #tsel-delete, [data-deg-step], .layout-app input:not(#shadow-date):not(#shadow-time), .layout-app select, .layout-app textarea').forEach((el) => { el.disabled = true; });
+		document.querySelectorAll('.layout-toolbar .tool:not([data-tool="select"]), #btn-roof, #btn-pview, #sel-copy, #sel-flip, #sel-delete, #msel-delete, #tsel-copy, #tsel-delete, [data-deg-step], .layout-app input:not(#shadow-time), .layout-app select:not(#shadow-day), .layout-app textarea').forEach((el) => { el.disabled = true; });
 	}
 })();

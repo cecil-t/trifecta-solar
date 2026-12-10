@@ -91,7 +91,7 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 				<button type="button" class="btn btn-small btn-secondary" id="btn-roof" title="Ask Google for the roof faces of the building in the middle of the map">Roof data</button>
 				<button type="button" class="btn btn-small btn-ghost" id="btn-roof-toggle" title="Show or hide Google's roof faces on the map" hidden>Hide faces</button>
 				<button type="button" class="btn btn-small btn-ghost" id="btn-labels" aria-pressed="false" title="Show or hide the array names on the map (L). Only changes what you see here.">Hide labels</button>
-				<button type="button" class="btn btn-small btn-ghost" id="btn-shadows" aria-pressed="false" title="Show the trees' shadows and the shaded panels at a date and time (starts at the winter solstice)">Shadows</button>
+				<button type="button" class="btn btn-small btn-ghost" id="btn-shadows" aria-pressed="false" title="Show the trees' shadows and the shaded panels at a time of day (starts at the winter solstice)">Shadows</button>
 				<button type="button" class="btn btn-small btn-secondary" id="btn-pview" title="Choose what the proposal's aerial shows: move and zoom the map under a frame the shape of the proposal's picture">Proposal view</button>
 				<button type="button" class="btn btn-small btn-ghost" id="btn-undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
 				<button type="button" class="btn btn-small btn-ghost" id="btn-redo" title="Redo (Ctrl+Y)" disabled>Redo</button>
@@ -116,15 +116,34 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 					</svg>
 					<div class="pview-frame" id="pview-frame" hidden></div>
 					<div class="shadow-bar" id="shadow-bar" hidden>
-						<label class="small">Date <input type="date" id="shadow-date"></label>
+						<label class="shadow-day"><span class="sr-only">Day of the year</span>
+							<select id="shadow-day">
+								<option value="12-21">Winter solstice</option>
+								<option value="09-22">Equinox</option>
+								<option value="06-21">Summer solstice</option>
+							</select>
+						</label>
 						<span class="shadow-times">
 							<button type="button" class="btn btn-small btn-ghost" data-shadow-time="540">9 AM</button>
 							<button type="button" class="btn btn-small btn-ghost" data-shadow-time="720">Noon</button>
 							<button type="button" class="btn btn-small btn-ghost" data-shadow-time="900">3 PM</button>
 						</span>
-						<label class="small shadow-slider"><span class="sr-only">Time of day</span><input type="range" id="shadow-time" min="300" max="1200" step="15"></label>
-						<span class="small" id="shadow-note" role="status"></span>
-						<button type="button" class="btn btn-small btn-ghost" id="shadow-close">Close</button>
+						<label class="shadow-clock"><span class="sr-only">Time of day</span>
+							<input type="range" id="shadow-time" min="300" max="1200" step="15">
+							<span class="shadow-at" id="shadow-at"></span>
+						</label>
+						<div class="shadow-stat" id="shadow-sun">
+							<span class="shadow-stat-label">Sun</span>
+							<strong id="shadow-sun-el"></strong>
+							<span id="shadow-sun-az"></span>
+						</div>
+						<div class="shadow-stat" id="shadow-panels">
+							<span class="shadow-stat-label">Panels</span>
+							<strong id="shadow-panels-n"></strong>
+							<span>shaded</span>
+						</div>
+						<p class="shadow-note" id="shadow-note" role="status" hidden></p>
+						<button type="button" class="btn btn-small btn-ghost shadow-close" id="shadow-close">Close</button>
 					</div>
 					<div class="pview-bar" id="pview-bar" hidden>
 						<span class="small" id="pview-note">Move and zoom the map so the dashed frame shows what the proposal should show.</span>
@@ -261,7 +280,7 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 						<li><strong>Pan:</strong> right-click and drag with any tool (or drag empty map with Select, or hold the space bar). <strong>Zoom:</strong> mouse wheel.</li>
 						<li><strong>Keys:</strong> V select, A draw, P panels, M measure, L hide or show labels, Esc cancel, Delete removes the selected array or measurement, arrows nudge 1 in (Shift: 1 ft), [ and ] turn it 0.5&deg; (Shift: 5&deg;), Ctrl+D duplicates, Ctrl+Z undo.</li>
 						<li><strong>Proposal view</strong> sets what the proposal's aerial shows: drag and zoom the map under the dashed frame (to show the house, barn or tree line too), then Save proposal view. Automatic view goes back to framing the arrays.</li>
-						<li><strong>Trees:</strong> Add tree, then click the map. Drag a tree to move it and its handles to stretch it east-west or north-south; set its kind and height on the right. Duplicate (Ctrl+D) copies it. Saving models each array's shading from the trees hour by hour; Shadows shows them at a date and time (starting at the winter solstice). Set each array's lowest edge height so the trees are measured against it.</li>
+						<li><strong>Trees:</strong> Add tree, then click the map. Drag a tree to move it and its handles to stretch it east-west or north-south; set its kind and height on the right. Duplicate (Ctrl+D) copies it. Saving models each array's shading from the trees hour by hour; Shadows shows them at the winter solstice, an equinox or the summer solstice and any time of day. Set each array's lowest edge height so the trees are measured against it.</li>
 						<li><strong>Trackers</strong> are drawn flat, with a dashed red circle for the space the table sweeps as it turns.</li>
 						<li>Satellite photos aren't perfect: tall roofs lean a little, and roof edges include the gutter and overhang.</li>
 					</ul>
