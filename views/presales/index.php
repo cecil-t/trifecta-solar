@@ -4,14 +4,14 @@ use App\Projects;
 
 /**
  * @var array  $rows    opportunities with customer, salesperson, build sheet count and price range
- * @var string $status  open | sold | lost | all
+ * @var string $status  open | on_hold | sold | lost | all
  * @var string $q       search text
- * @var array  $counts  per status
+ * @var array  $counts  per tab
  * @var int    $person  salesperson filter (admins only; 0 = everyone)
  * @var array  $people  salesperson choices (empty for non-admins)
  * @var array  $pending website quote requests not handled yet (App\WebsiteRequests::pending)
  */
-$tabs = ['open' => 'Open', 'sold' => 'Sold', 'lost' => 'Lost', 'all' => 'All'];
+$tabs = ['open' => 'Open', 'on_hold' => 'On hold', 'sold' => 'Sold', 'lost' => 'Lost', 'all' => 'All'];
 $tabUrl = static fn (string $key) => '/presales?' . http_build_query(array_filter(['status' => $key, 'sales' => $person ?: null], static fn ($v) => $v !== null));
 ?>
 <div class="page-head">
@@ -78,7 +78,7 @@ $tabUrl = static fn (string $key) => '/presales?' . http_build_query(array_filte
 		<?php foreach ($rows as $r): ?>
 			<tr data-href="/presales/<?= (int) $r['id'] ?>" id="opp-<?= (int) $r['id'] ?>">
 				<td>
-					<a href="/presales/<?= (int) $r['id'] ?>"><strong><?= e($r['name']) ?></strong></a>
+					<a href="/presales/<?= (int) $r['id'] ?>"><strong><?= e($r['name']) ?></strong></a><?php if (Presales::followUpDue($r)): ?><a href="/presales/<?= (int) $r['id'] ?>#follow-up" class="chip chip-red notify-chip" title="<?= e('Follow-up due ' . fmt_date($r['follow_up_on']) . ($r['follow_up_note'] ? ': ' . $r['follow_up_note'] : '')) ?>">Follow up</a><?php endif; ?>
 					<?php if ($r['customer_name'] && $r['customer_name'] !== $r['name']): ?><div class="muted small"><?= e($r['customer_name']) ?></div><?php endif; ?>
 					<?php if ($r['site_city']): ?><div class="muted small"><?= e(trim($r['site_city'] . ', ' . $r['site_state'], ', ')) ?></div><?php endif; ?>
 				</td>
@@ -96,7 +96,12 @@ $tabUrl = static fn (string $key) => '/presales?' . http_build_query(array_filte
 					<?php endif; ?>
 				</td>
 				<td>
-					<span class="chip <?= $r['status'] === 'sold' ? 'chip-green' : ($r['status'] === 'lost' ? 'chip-na' : 'chip-blue') ?>"><?= e(Presales::STATUSES[$r['status']]) ?></span>
+					<?php if (Presales::onHold($r)): ?>
+						<span class="chip chip-orange">On hold</span>
+						<div class="muted small">Until <?= e(fmt_date($r['follow_up_on'])) ?><?= $r['follow_up_note'] ? ': ' . e($r['follow_up_note']) : '' ?></div>
+					<?php else: ?>
+						<span class="chip <?= $r['status'] === 'sold' ? 'chip-green' : ($r['status'] === 'lost' ? 'chip-na' : 'chip-blue') ?>"><?= e(Presales::STATUSES[$r['status']]) ?></span>
+					<?php endif; ?>
 					<?php if ($r['status'] === 'sold' && $r['project_number']): ?><div class="muted small">Project <?= e($r['project_number']) ?></div><?php endif; ?>
 					<?php if ($r['status'] === 'lost' && $r['lost_reason']): ?><div class="muted small"><?= e($r['lost_reason']) ?></div><?php endif; ?>
 				</td>

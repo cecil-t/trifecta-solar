@@ -13,14 +13,21 @@ use App\Projects;
  */
 $siteAddr = trim(implode(', ', array_filter([$o['site_street'], $o['site_city'], trim(($o['site_state'] ?? '') . ' ' . ($o['site_zip'] ?? ''))])));
 $statusChip = ['open' => 'chip-blue', 'sold' => 'chip-green', 'lost' => 'chip-na'][$o['status']];
+$followDue = Presales::followUpDue($o);
+$onHold = Presales::onHold($o);
 ?>
 <div class="project-head">
 	<div>
-		<a href="/presales?status=<?= e($o['status']) ?>#opp-<?= (int) $o['id'] ?>" class="back">&larr; Sales</a>
+		<a href="/presales?status=<?= e($onHold ? 'on_hold' : $o['status']) ?>#opp-<?= (int) $o['id'] ?>" class="back">&larr; Sales</a>
 		<div class="page-kicker">Opportunity</div>
 		<h1><?= e($o['name']) ?><?= help_link('sales') ?></h1>
 		<div class="badges">
-			<span class="chip <?= $statusChip ?>"><?= e(Presales::STATUSES[$o['status']]) ?></span>
+			<?php if ($onHold): ?>
+				<a class="chip chip-orange" href="#follow-up" title="Waits on the On hold tab until its follow-up date">On hold until <?= e(fmt_date($o['follow_up_on'])) ?></a>
+			<?php else: ?>
+				<span class="chip <?= $statusChip ?>"><?= e(Presales::STATUSES[$o['status']]) ?></span>
+			<?php endif; ?>
+			<?php if ($followDue): ?><a class="chip chip-red" href="#follow-up">Follow up</a><?php endif; ?>
 			<?php if ($o['status'] === 'lost' && $o['lost_reason']): ?><span class="chip"><?= e($o['lost_reason']) ?></span><?php endif; ?>
 			<?php if ($o['status'] === 'sold' && $o['project_id']): ?><a class="chip chip-green" href="/projects/<?= (int) $o['project_id'] ?>">Project <?= e($o['project_number'] . ' ' . $o['project_name']) ?></a><?php endif; ?>
 			<?php if (!$customerProjects && $o['customer_id']): ?><span class="chip chip-orange" title="This customer has no projects yet">Prospect</span><?php endif; ?>
@@ -41,6 +48,23 @@ $statusChip = ['open' => 'chip-blue', 'sold' => 'chip-green', 'lost' => 'chip-na
 		<?php endif; ?>
 	</div>
 </div>
+
+<?php if ($followDue): ?>
+	<section class="card notify-card" id="follow-up">
+		<div class="task-strip-head">
+			<h2>Follow up</h2>
+			<span class="muted small">Due <?= e(fmt_date($o['follow_up_on'])) ?><?= $o['salesperson_name'] ? ' &middot; ' . e($o['salesperson_name']) : '' ?></span>
+		</div>
+		<?php if ($o['follow_up_note']): ?><p><?= e($o['follow_up_note']) ?></p><?php endif; ?>
+		<form method="post" action="/presales/<?= (int) $o['id'] ?>/follow-up" class="notify-actions">
+			<?= Csrf::field() ?>
+			<input type="hidden" name="action" value="done">
+			<input type="text" name="result" maxlength="300" placeholder="What happened (optional): called, left a message" aria-label="What happened">
+			<button class="btn btn-primary btn-small">Done</button>
+			<a href="#follow-up-set" class="btn btn-ghost btn-small">New date</a>
+		</form>
+	</section>
+<?php endif; ?>
 
 <div class="presales-top">
 	<section class="card band">
@@ -85,7 +109,7 @@ $statusChip = ['open' => 'chip-blue', 'sold' => 'chip-green', 'lost' => 'chip-na
 	</section>
 
 	<section class="card band">
-		<h2>Change status</h2>
+		<h2><?= $o['status'] === 'open' ? 'Follow-up and status' : 'Change status' ?></h2>
 		<?php if ($o['status'] === 'sold' && $o['project_id']): ?>
 			<p class="small">Sold <?= e(fmt_dt((string) $o['status_at'], 'm/d/Y')) ?><?php foreach ($cards as $c): if ((int) $c['d']['id'] === (int) $o['sold_design_id']): ?> with <strong><?= e($c['d']['name']) ?></strong><?php endif; endforeach; ?>. Project <a href="/projects/<?= (int) $o['project_id'] ?>"><?= e($o['project_number'] . ' ' . $o['project_name']) ?></a>.</p>
 			<p class="hint">The sold build sheet is locked. A change after the sale is a new build sheet.</p>
@@ -100,6 +124,29 @@ $statusChip = ['open' => 'chip-blue', 'sold' => 'chip-green', 'lost' => 'chip-na
 				<button class="btn btn-ghost btn-small">Reopen</button>
 			</form>
 		<?php else: ?>
+			<div class="follow-up-box" id="<?= $followDue ? 'follow-up-set' : 'follow-up' ?>">
+				<h3>Follow-up</h3>
+				<?php if ($o['follow_up_on'] && !$followDue): ?>
+					<form method="post" action="/presales/<?= (int) $o['id'] ?>/follow-up" class="follow-up-now">
+						<?= Csrf::field() ?>
+						<input type="hidden" name="action" value="clear">
+						<span class="small"><?= e(fmt_date($o['follow_up_on'])) ?><?= $onHold ? ', on hold until then' : '' ?><?= $o['follow_up_note'] ? ': ' . e($o['follow_up_note']) : '' ?></span>
+						<button class="btn btn-ghost btn-small" data-confirm="Clear this follow-up?">Clear</button>
+					</form>
+				<?php endif; ?>
+				<form method="post" action="/presales/<?= (int) $o['id'] ?>/follow-up" class="follow-up-form">
+					<?= Csrf::field() ?>
+					<input type="hidden" name="action" value="save">
+					<label>Date
+						<input type="date" name="follow_up_on" required min="<?= e(date('Y-m-d')) ?>" value="<?= e($followDue ? '' : (string) $o['follow_up_on']) ?>">
+					</label>
+					<label>Note
+						<input type="text" name="follow_up_note" maxlength="300" value="<?= e($followDue ? '' : (string) $o['follow_up_note']) ?>" placeholder="e.g. Call after tax season, waiting on a new roof">
+					</label>
+					<button class="btn btn-secondary btn-small"><?= $o['follow_up_on'] && !$followDue ? 'Change follow-up' : 'Set follow-up' ?></button>
+				</form>
+				<p class="hint">More than <?= (int) Presales::FOLLOW_UP_PARK_DAYS ?> days out, the opportunity waits on the On hold tab until its date. On the date it comes back to Open with a Follow up flag.</p>
+			</div>
 			<?php if ($cards): ?>
 				<form method="get" action="/presales/<?= (int) $o['id'] ?>/sold" class="stack-sm">
 					<label>Sold build sheet

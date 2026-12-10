@@ -2170,6 +2170,13 @@ input.is-auto, select.is-auto { background: #fff7dd; border-color: #e7b84a; box-
 .tname .notify-mark { margin-left: -.1rem; }
 .notify-line { margin-top: .1rem; }
 .notify-card { padding: .8rem 1.1rem; margin-bottom: 1rem; border-left: 4px solid var(--red); }
+.follow-up-box { padding-bottom: .9rem; margin-bottom: .9rem; border-bottom: 1px solid var(--border); }
+.follow-up-box h3 { margin: 0 0 .4rem; }
+.follow-up-box .follow-up-now { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.follow-up-box .follow-up-form { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .5rem .6rem; }
+.follow-up-box .follow-up-form button { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 520px) { .follow-up-box .follow-up-form { grid-template-columns: minmax(0, 1fr); } }
+.follow-up-box .hint { margin: .4rem 0 0; }
 .notify-list { list-style: none; margin: .5rem 0 .7rem; padding: 0; }
 .notify-list li { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .4rem 0; border-bottom: 1px solid var(--border); }
 .notify-list li.is-mine .notify-text { font-weight: 650; }

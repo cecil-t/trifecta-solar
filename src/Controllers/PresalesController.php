@@ -46,7 +46,7 @@ final class PresalesController
 	{
 		Presales::requireUse();
 		$status = (string) ($_GET['status'] ?? 'open');
-		if (!in_array($status, ['open', 'sold', 'lost', 'all'], true)) {
+		if (!in_array($status, ['open', 'on_hold', 'sold', 'lost', 'all'], true)) {
 			$status = 'open';
 		}
 		$q = trim((string) ($_GET['q'] ?? ''));
@@ -62,7 +62,16 @@ final class PresalesController
 		}
 		$where = [$vis];
 		$visParams = $params;
-		if ($status !== 'all') {
+		// On hold: open, parked until a follow-up date still ahead. Open leaves those out.
+		$today = date('Y-m-d');
+		$held = "(o.status = 'open' AND o.follow_up_parked = 1 AND o.follow_up_on > ?)";
+		if ($status === 'open') {
+			$where[] = "o.status = 'open' AND NOT $held";
+			$params[] = $today;
+		} elseif ($status === 'on_hold') {
+			$where[] = $held;
+			$params[] = $today;
+		} elseif ($status !== 'all') {
 			$where[] = 'o.status = ?';
 			$params[] = $status;
 		}
@@ -82,12 +91,15 @@ final class PresalesController
 			 LEFT JOIN organizations c ON c.id = o.customer_id
 			 LEFT JOIN users u ON u.id = o.salesperson_id
 			 LEFT JOIN projects p ON p.id = o.project_id'
-			. ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY o.updated_at DESC',
-			$params
+			. ($where ? ' WHERE ' . implode(' AND ', $where) : '')
+			// On hold: soonest follow-up first. Elsewhere follow-ups that have come lead, then the latest changed.
+			. ($status === 'on_hold' ? ' ORDER BY o.follow_up_on, o.name'
+				: " ORDER BY (o.status = 'open' AND o.follow_up_on IS NOT NULL AND o.follow_up_on <= ?) DESC, o.updated_at DESC"),
+			$status === 'on_hold' ? $params : [...$params, $today]
 		);
 		$counts = ['all' => 0];
-		foreach (Db::all('SELECT status, COUNT(*) AS n FROM presales_opportunities o WHERE ' . $vis . ' GROUP BY status', $visParams) as $r) {
-			$counts[$r['status']] = (int) $r['n'];
+		foreach (Db::all("SELECT CASE WHEN $held THEN 'on_hold' ELSE o.status END AS tab, COUNT(*) AS n FROM presales_opportunities o WHERE " . $vis . ' GROUP BY tab', [$today, ...$visParams]) as $r) {
+			$counts[$r['tab']] = (int) $r['n'];
 			$counts['all'] += (int) $r['n'];
 		}
 		$people = Presales::seesAll()
@@ -268,10 +280,61 @@ final class PresalesController
 			$data['lost_reason'] = null;
 			$data['sold_design_id'] = null;
 		}
+		if ($status !== 'open') {
+			// A lost or sold opportunity has nothing to follow up
+			$data += ['follow_up_on' => null, 'follow_up_note' => null, 'follow_up_parked' => 0];
+		}
 		Db::update('presales_opportunities', $id, $data);
 		Activity::event('presales', $id, $msg);
 		flash('success', $msg . '.');
 		redirect('/presales/' . $id);
+	}
+
+	/**
+	 * Follow-up on an open opportunity. Save sets the date and note; a date more than
+	 * FOLLOW_UP_PARK_DAYS out parks it on the On hold tab until then. Done records what happened
+	 * and clears it; Clear drops it unrecorded.
+	 */
+	public function followUp(int $id): void
+	{
+		$o = $this->find($id);
+		$back = '/presales/' . $id . '#follow-up';
+		if ($o['status'] !== 'open') {
+			flash('error', 'Only an open opportunity takes a follow-up.');
+			redirect($back);
+		}
+		$action = (string) ($_POST['action'] ?? '');
+		$clear = ['follow_up_on' => null, 'follow_up_note' => null, 'follow_up_parked' => 0, 'updated_at' => now_utc()];
+		$note = static fn (string $k) => mb_substr(trim(preg_replace('/\s+/', ' ', (string) ($_POST[$k] ?? ''))), 0, 300);
+		if ($action === 'done' && $o['follow_up_on']) {
+			$what = $note('result');
+			Db::update('presales_opportunities', $id, $clear);
+			Activity::event('presales', $id, 'Followed up' . ($o['follow_up_note'] ? ' (' . $o['follow_up_note'] . ')' : '') . ($what !== '' ? ': ' . $what : ''));
+			flash('success', 'Follow-up done. Set the next one below if there is one.');
+		} elseif ($action === 'clear' && $o['follow_up_on']) {
+			Db::update('presales_opportunities', $id, $clear);
+			Activity::event('presales', $id, 'Follow-up for ' . fmt_date($o['follow_up_on']) . ' cleared');
+			flash('success', 'Follow-up cleared.');
+		} elseif ($action === 'save') {
+			$date = (string) ($_POST['follow_up_on'] ?? '');
+			$d = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+			$today = date('Y-m-d');
+			if (!$d || $d->format('Y-m-d') !== $date) {
+				flash('error', 'Pick a follow-up date.');
+				redirect($back);
+			}
+			if ($date < $today) {
+				flash('error', 'The follow-up date has already passed. Pick today or later.');
+				redirect($back);
+			}
+			$parked = $date > date('Y-m-d', strtotime('+' . Presales::FOLLOW_UP_PARK_DAYS . ' days'));
+			$text = $note('follow_up_note');
+			Db::update('presales_opportunities', $id, ['follow_up_on' => $date, 'follow_up_note' => $text !== '' ? $text : null,
+				'follow_up_parked' => $parked ? 1 : 0, 'updated_at' => now_utc()]);
+			Activity::event('presales', $id, 'Follow-up set for ' . fmt_date($date) . ($parked ? ', on hold until then' : '') . ($text !== '' ? ': ' . $text : ''));
+			flash('success', 'Follow-up set for ' . fmt_date($date) . ($parked ? '. It waits on the On hold tab until then.' : '.'));
+		}
+		redirect($back);
 	}
 
 	/** Create project page: what the sold build sheet carries into a new project, or link one that exists. */

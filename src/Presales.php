@@ -65,6 +65,21 @@ final class Presales
 
 	public const STATUSES = ['open' => 'Open', 'sold' => 'Sold', 'lost' => 'Lost'];
 
+	/** A follow-up set more than this many days out parks the opportunity on the On hold tab until its date. */
+	public const FOLLOW_UP_PARK_DAYS = 30;
+
+	/** An open opportunity whose follow-up date has come: flagged on the Sales list and its page. */
+	public static function followUpDue(array $o): bool
+	{
+		return $o['status'] === 'open' && !empty($o['follow_up_on']) && $o['follow_up_on'] <= date('Y-m-d');
+	}
+
+	/** An open opportunity parked on the On hold tab until its follow-up date. */
+	public static function onHold(array $o): bool
+	{
+		return $o['status'] === 'open' && !empty($o['follow_up_parked']) && !empty($o['follow_up_on']) && $o['follow_up_on'] > date('Y-m-d');
+	}
+
 	public const MOUNTS = ['roof' => 'Roof', 'ground' => 'Ground', 'carport' => 'Carport', 'pole' => 'Pole', 'tracker' => 'Dual-axis tracker'];
 
 	public const TRIGGERS = [
