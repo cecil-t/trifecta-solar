@@ -421,9 +421,19 @@ def tree_group(tree, g, arrays, strings, per_string):
 	g['tree_strings'] = tree['mod'].string_columns(rows, order, per_string, strings) if strings > 0 else None
 
 
+def _shade_module():
+	"""Load bin/shade.py by its path. App\\Sam runs this script with -I, which leaves the script's
+	own folder off sys.path, so a plain "import shade" fails."""
+	import importlib.util
+	spec = importlib.util.spec_from_file_location('shade', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shade.py'))
+	mod = importlib.util.module_from_spec(spec)
+	spec.loader.exec_module(mod)
+	return mod
+
+
 def shade_only(req):
 	"""The trees' yearly shading per array, for the site layout's save."""
-	import shade
+	shade = _shade_module()
 	path = req.get('weather_file')
 	if not path or not os.path.isfile(path):
 		raise ValueError('Weather file not found.')
@@ -468,7 +478,7 @@ def system(req):
 	any_ground = any(g['mount'] != 'roof' for g in groups)
 	tree = None
 	if req.get('shade') and (req['shade'].get('trees') or []):
-		import shade
+		shade = _shade_module()
 		ts = time.time()
 		wx = shade.read_weather(path)
 		tree = {'arrays': shade.compute(req['shade'], wx, len(req.get('arrays') or [])), 'rows': len(wx['month']), 'mod': shade}
