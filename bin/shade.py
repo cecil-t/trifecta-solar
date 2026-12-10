@@ -17,7 +17,8 @@ Request part ("shade"):
 - leaf_off: months (1 to 12) the deciduous trees are bare.
 
 Shapes: a deciduous crown is an ellipsoid from 35% of the tree's height to its top; an evergreen
-is a cone from 10% of its height to its top. Trunks are left out.
+is a paraboloid (widest at the bottom, full through the middle, rounded to a point at the top) from
+10% of its height to its top. Trunks are left out.
 
 Panels: each module is split into its bypass-diode substrings. A substring counts as shaded as
 deeply as its most shaded sample point (a shaded cell pulls the substring down through its bypass
@@ -30,7 +31,7 @@ import math
 import numpy as np
 
 CROWN_FROM = 0.35      # deciduous crown starts at this share of the height
-CONE_FROM = 0.10       # evergreen foliage starts at this share of the height
+EVERGREEN_FROM = 0.10  # evergreen foliage starts at this share of the height
 SKY_DIRS = 160         # sky directions for the diffuse share
 
 
@@ -90,23 +91,24 @@ def _ellipsoid_hit(p, s, t):
 	return ok & (t_far > 0)
 
 
-def _cone_hit(p, s, t):
-	"""The same for an evergreen's cone (elliptical, from CONE_FROM of its height to the top). With
-	x and y scaled by the crown radii the cone is round, and inside it x^2 + y^2 <= k^2 (h - z)^2 with
-	k = 1 / (h - z0). Along the ray that difference is a quadratic in t; the ray crosses the cone if
-	it dips to zero or below while the ray is between the foliage's base and the top, ahead of the
-	point: its lowest value on that stretch is at an end or at the vertex."""
-	z0 = t['h'] * CONE_FROM
-	k2 = 1.0 / (t['h'] - z0) ** 2
+def _paraboloid_hit(p, s, t):
+	"""The same for an evergreen (elliptical, from EVERGREEN_FROM of its height to the top). With x
+	and y scaled by the crown radii it is round, and inside it x^2 + y^2 <= (h - z) / (h - z0): the
+	radius shrinks with the square root of the distance to the top. Along the ray that difference is
+	a quadratic in t that opens upward; the ray crosses the tree if it dips to zero or below while the
+	ray is between the foliage's base and the top, ahead of the point: its lowest value on that
+	stretch is at an end or at the vertex."""
+	z0 = t['h'] * EVERGREEN_FROM
+	k = 1.0 / (t['h'] - z0)
 	px = (p[..., 0] - t['x']) / t['rx']
 	py = (p[..., 1] - t['y']) / t['ry']
 	hz = t['h'] - p[..., 2]
 	dx = s[..., 0] / t['rx']
 	dy = s[..., 1] / t['ry']
 	dz = np.maximum(s[..., 2], 1e-6)
-	a = dx * dx + dy * dy - k2 * dz * dz
-	b = 2 * (px * dx + py * dy) + 2 * k2 * hz * dz
-	c = px * px + py * py - k2 * hz * hz
+	a = dx * dx + dy * dy
+	b = 2 * (px * dx + py * dy) + k * dz
+	c = px * px + py * py - k * hz
 	lo = np.maximum(0.0, (z0 - p[..., 2]) / dz)
 	hi = hz / dz
 	f = lambda tt: (a * tt + b) * tt + c
@@ -123,7 +125,7 @@ def _blocked(p, s, trees, bare_now):
 	through = np.ones(np.broadcast_shapes(p.shape, s.shape)[:-1])
 	for t in trees:
 		if t['kind'] == 'evergreen':
-			hit = _cone_hit(p, s, t)
+			hit = _paraboloid_hit(p, s, t)
 			through *= np.where(hit, 0.0, 1.0)
 		else:
 			hit = _ellipsoid_hit(p, s, t)

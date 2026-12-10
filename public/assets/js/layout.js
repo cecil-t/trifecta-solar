@@ -466,7 +466,7 @@
 
 	// ---------- Trees and the sun ----------
 	// Shapes match bin/shade.py: a deciduous crown is an ellipsoid from 35% of the height to the top;
-	// an evergreen is a cone from 10% of the height to the top. x east, y south, z up, meters.
+	// an evergreen is a paraboloid from 10% of the height to the top. x east, y south, z up, meters.
 	const FT = 0.3048;
 	const SH = cfg.shade || { other: 14, bare: 75, heights: { roof: 3.048, ground: 0.9144, tracker: 3.6576 }, leafOff: [11, 12, 1, 2, 3], leafText: 'November through March' };
 	const ftText = (m) => Math.round(m / FT) + ' ft';
@@ -500,13 +500,14 @@
 	// Does the ray from p toward the sun (s) cross tree t?
 	const hitsTree = (p, s, t) => {
 		if (t.kind === 'evergreen') {
+			// Inside it, x^2 + y^2 <= (h - z) / (h - z0) with x and y scaled by the radii
 			const z0 = t.h * 0.1;
-			const k2 = 1 / Math.pow(t.h - z0, 2);
+			const k = 1 / (t.h - z0);
 			const px = (p[0] - t.x) / t.rx, py = (p[1] - t.y) / t.ry, hz = t.h - p[2];
 			const dx = s[0] / t.rx, dy = s[1] / t.ry, dz = Math.max(s[2], 1e-6);
-			const qa = dx * dx + dy * dy - k2 * dz * dz;
-			const qb = 2 * (px * dx + py * dy) + 2 * k2 * hz * dz;
-			const qc = px * px + py * py - k2 * hz * hz;
+			const qa = dx * dx + dy * dy;
+			const qb = 2 * (px * dx + py * dy) + k * dz;
+			const qc = px * px + py * py - k * hz;
 			const lo = Math.max(0, (z0 - p[2]) / dz);
 			const hi = hz / dz;
 			if (hi <= lo) return false;
@@ -527,9 +528,16 @@
 	const crownPoints = (t) => {
 		const out = [];
 		if (t.kind === 'evergreen') {
-			for (let i = 0; i < 24; i++) {
-				const a = i / 24 * 2 * Math.PI;
-				out.push([t.x + t.rx * Math.cos(a), t.y + t.ry * Math.sin(a), t.h * 0.1]);
+			// Rings up the paraboloid: radius shrinks with the square root of the distance to the top
+			const z0 = t.h * 0.1;
+			for (let j = 0; j < 8; j++) {
+				const f = 1 - j / 8;
+				const z = t.h - f * (t.h - z0);
+				const r = Math.sqrt(f);
+				for (let i = 0; i < 24; i++) {
+					const a = i / 24 * 2 * Math.PI;
+					out.push([t.x + t.rx * r * Math.cos(a), t.y + t.ry * r * Math.sin(a), z]);
+				}
 			}
 			out.push([t.x, t.y, t.h]);
 			return out;
@@ -1459,7 +1467,7 @@
 		set('tsel-wx', String(Math.round(2 * t.rx / FT)));
 		set('tsel-wy', String(Math.round(2 * t.ry / FT)));
 		$('tsel-note').textContent = t.kind === 'evergreen'
-			? 'Modeled as a cone from near the ground to the top; it shades all year.'
+			? 'Modeled as full near the ground, tapering to a rounded point at the top; it shades all year.'
 			: 'Modeled as a rounded crown from about a third of its height to the top; bare ' + SH.leafText + ', still blocking ' + SH.bare + '% of direct sun.';
 	};
 	// A face's pitch into the toolbar, for arrays drawn next (an existing array picks its face in its own settings)
