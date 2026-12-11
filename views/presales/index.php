@@ -51,7 +51,7 @@ $tabUrl = static fn (string $key) => '/presales?' . http_build_query(array_filte
 <div class="card card-flush card-sticky-head scroll-x-phone">
 	<table class="table table-presales table-tight">
 		<thead>
-		<tr><th>Opportunity</th><th>Sales</th><th>Type</th><th class="num">Build sheets</th><th class="num">kW DC</th><th class="num">Price</th><th>Status</th><th>Created</th><th>Updated</th></tr>
+		<tr><th>Opportunity</th><th>Sales</th><th>Type</th><th class="center" title="Build sheets">Builds</th><th class="num">kW DC</th><th class="num">Price</th><th>Status</th><th>Created</th><th>Updated</th></tr>
 		</thead>
 		<tbody>
 		<?php foreach ($pending as $w): $wd = $w['data']; [$wtype, $wag] = App\WebsiteRequests::type((string) ($wd['project_type'] ?? '')); ?>
@@ -84,7 +84,7 @@ $tabUrl = static fn (string $key) => '/presales?' . http_build_query(array_filte
 				</td>
 				<td><?= e($r['salesperson_initials'] ?: $r['salesperson_name']) ?></td>
 				<td><?= e(Projects::CUSTOMER_TYPES[$r['customer_type']] ?? '') ?><?= $r['is_agricultural'] ? ' <span class="chip">Ag</span>' : '' ?></td>
-				<td class="num"><?= (int) $r['design_count'] ?></td>
+				<td class="center"><?= (int) $r['design_count'] ?></td>
 				<td class="num nowrap">
 					<?php if ($r['dc_max']): ?>
 						<?= e(number_format($r['dc_min'] / 1000, 2)) ?><?= $r['dc_max'] > $r['dc_min'] ? ' to ' . e(number_format($r['dc_max'] / 1000, 2)) : '' ?>
@@ -95,7 +95,7 @@ $tabUrl = static fn (string $key) => '/presales?' . http_build_query(array_filte
 						<?= e(Presales::money((float) $r['price_min'])) ?><?= $r['price_max'] > $r['price_min'] ? ' to ' . e(Presales::money((float) $r['price_max'])) : '' ?>
 					<?php endif; ?>
 				</td>
-				<td>
+				<td class="cell-status">
 					<?php if (Presales::onHold($r)): ?>
 						<span class="chip chip-orange">On hold</span>
 						<div class="muted small">Until <?= e(fmt_date($r['follow_up_on'])) ?><?= $r['follow_up_note'] ? ': ' . e($r['follow_up_note']) : '' ?></div>
