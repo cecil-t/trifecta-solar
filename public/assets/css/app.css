@@ -2410,3 +2410,9 @@ label.radio-line input { width: 1rem; margin: 0 .55rem 0 0; vertical-align: -.1r
 	.table-materials th, .table-materials td { padding-left: .4rem; padding-right: .4rem; }
 	.table-materials tr { break-inside: avoid; }
 }
+
+/* Opportunity without a customer: create one in place (opportunity page and Create project page) */
+.customer-missing { color: var(--red); font-weight: 650; }
+.customer-create { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .4rem .6rem; margin-top: .4rem; }
+.customer-create label { display: flex; flex-direction: column; gap: .2rem; flex: 1 1 14rem; font-size: .85rem; font-weight: 600; }
+.customer-create .hint { flex-basis: 100%; margin: 0; }

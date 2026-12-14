@@ -229,9 +229,6 @@ final class SoldProject
 			'notes' => trim((string) $d['notes']) !== '' ? trim((string) $d['notes']) : null,
 			'design_id' => (int) $d['id'],
 		];
-		if (!$project['customer_id']) {
-			$warnings[] = 'The opportunity has no customer.';
-		}
 		if ($calc['price'] <= 0) {
 			$warnings[] = 'The build sheet has no price.';
 		}
@@ -342,6 +339,11 @@ final class SoldProject
 				$labels[] = 'warranty lines';
 			}
 			self::markSold($o, $d, $projectId);
+			// A sale needs a customer: an opportunity without one takes the project's
+			if (!$o['customer_id'] && $p['customer_id']) {
+				Db::update('presales_opportunities', (int) $o['id'], ['customer_id' => (int) $p['customer_id']]);
+				Activity::event('presales', (int) $o['id'], 'Customer set to the project\'s, "' . Db::value('SELECT name FROM organizations WHERE id = ?', [(int) $p['customer_id']]) . '"');
+			}
 			$what = $labels ? ' Filled blanks: ' . implode(', ', $labels) . '.' : '';
 			Activity::event('project', $projectId, 'Linked to build sheet "' . $d['name'] . '" (opportunity ' . $o['name'] . ').' . $what);
 			Activity::event('presales', (int) $o['id'], 'Marked Sold with "' . $d['name'] . '" and linked to project ' . $p['project_number'] . ' ' . $p['name']);

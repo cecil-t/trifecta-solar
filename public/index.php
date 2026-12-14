@@ -141,6 +141,7 @@ $r->post('/presales/{id}', [PresalesController::class, 'update']);
 $r->post('/presales/{id}/status', [PresalesController::class, 'status']);
 $r->post('/presales/{id}/follow-up', [PresalesController::class, 'followUp']);
 $r->get('/presales/{id}/sold', [PresalesController::class, 'sold']);
+$r->post('/presales/{id}/customer', [PresalesController::class, 'customer']);
 $r->post('/presales/{id}/sold', [PresalesController::class, 'soldSave']);
 $r->post('/presales/{id}/comments', [PresalesController::class, 'comment']);
 $r->post('/presales/{id}/designs', [DesignController::class, 'create']);

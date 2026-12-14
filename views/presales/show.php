@@ -28,6 +28,7 @@ $onHold = Presales::onHold($o);
 				<span class="chip <?= $statusChip ?>"><?= e(Presales::STATUSES[$o['status']]) ?></span>
 			<?php endif; ?>
 			<?php if ($followDue): ?><a class="chip chip-red" href="#follow-up">Follow up</a><?php endif; ?>
+			<?php if (!$o['customer_id'] && $o['status'] !== 'lost'): ?><a class="chip chip-red" href="#customer">No customer</a><?php endif; ?>
 			<?php if ($o['status'] === 'lost' && $o['lost_reason']): ?><span class="chip"><?= e($o['lost_reason']) ?></span><?php endif; ?>
 			<?php if ($o['status'] === 'sold' && $o['project_id']): ?><a class="chip chip-green" href="/projects/<?= (int) $o['project_id'] ?>">Project <?= e($o['project_number'] . ' ' . $o['project_name']) ?></a><?php endif; ?>
 			<?php if (!$customerProjects && $o['customer_id']): ?><span class="chip chip-orange" title="This customer has no projects yet">Prospect</span><?php endif; ?>
@@ -69,8 +70,8 @@ $onHold = Presales::onHold($o);
 <div class="presales-top">
 	<section class="card band">
 		<h2>Customer</h2>
-		<dl class="kv">
-			<dt>Customer</dt><dd><?= $o['customer_id'] ? '<a href="/organizations/' . (int) $o['customer_id'] . '">' . e($o['customer_name']) . '</a>' : '<span class="muted">Not set</span>' ?></dd>
+		<dl class="kv" id="customer">
+			<dt>Customer</dt><dd><?php if ($o['customer_id']): ?><a href="/organizations/<?= (int) $o['customer_id'] ?>"><?= e($o['customer_name']) ?></a><?php else: ?><span class="customer-missing">No customer yet</span><?= App\View::partial('presales/_customer_create', ['o' => $o, 'back' => '/presales/' . (int) $o['id']]) ?><?php endif; ?></dd>
 			<?php foreach (array_slice($contacts, 0, 3) as $c): ?>
 				<dt><?= e($c['role'] ?: 'Contact') ?></dt>
 				<dd><?= e($c['name']) ?><?php if ($c['phone']): ?> &middot; <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $c['phone'])) ?>"><?= e($c['phone']) ?></a><?php endif; ?><?php if ($c['email']): ?><br><a href="mailto:<?= e($c['email']) ?>" class="small"><?= e($c['email']) ?></a><?php endif; ?></dd>

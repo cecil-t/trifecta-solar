@@ -78,7 +78,7 @@ $tabUrl = static fn (string $key) => '/presales?' . http_build_query(array_filte
 		<?php foreach ($rows as $r): ?>
 			<tr data-href="/presales/<?= (int) $r['id'] ?>" id="opp-<?= (int) $r['id'] ?>">
 				<td>
-					<a href="/presales/<?= (int) $r['id'] ?>"><strong><?= e($r['name']) ?></strong></a><?php if (Presales::followUpDue($r)): ?><a href="/presales/<?= (int) $r['id'] ?>#follow-up" class="chip chip-red notify-chip" title="<?= e('Follow-up due ' . fmt_date($r['follow_up_on']) . ($r['follow_up_note'] ? ': ' . $r['follow_up_note'] : '')) ?>">Follow up</a><?php endif; ?>
+					<a href="/presales/<?= (int) $r['id'] ?>"><strong><?= e($r['name']) ?></strong></a><?php if (Presales::followUpDue($r)): ?><a href="/presales/<?= (int) $r['id'] ?>#follow-up" class="chip chip-red notify-chip" title="<?= e('Follow-up due ' . fmt_date($r['follow_up_on']) . ($r['follow_up_note'] ? ': ' . $r['follow_up_note'] : '')) ?>">Follow up</a><?php endif; ?><?php if (!$r['customer_id'] && $r['status'] !== 'lost'): ?><a href="/presales/<?= (int) $r['id'] ?>#customer" class="chip chip-red notify-chip" title="A sale needs a customer: create one on the opportunity">No customer</a><?php endif; ?>
 					<?php if ($r['customer_name'] && $r['customer_name'] !== $r['name']): ?><div class="muted small"><?= e($r['customer_name']) ?></div><?php endif; ?>
 					<?php if ($r['site_city']): ?><div class="muted small"><?= e(trim($r['site_city'] . ', ' . $r['site_state'], ', ')) ?></div><?php endif; ?>
 				</td>

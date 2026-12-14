@@ -50,6 +50,14 @@ $notSet = '<span class="muted">Not set</span>';
 	</form>
 <?php endif; ?>
 
+<?php if (!$o['customer_id']): ?>
+	<section class="card notify-card" id="customer">
+		<h2>Customer needed</h2>
+		<p>A sold job needs a customer before its project is created. Create it here, or link to an existing project below, which uses that project's customer.</p>
+		<?= App\View::partial('presales/_customer_create', ['o' => $o, 'back' => '/presales/' . (int) $o['id'] . '/sold?design=' . (int) $d['id']]) ?>
+	</section>
+<?php endif; ?>
+
 <?php if ($plan['warnings']): ?>
 	<div class="flash flash-warn">
 		<strong>Check before creating:</strong>
@@ -85,7 +93,12 @@ $notSet = '<span class="muted">Not set</span>';
 					<?php endforeach; ?>
 				</fieldset>
 			<?php endif; ?>
-			<button class="btn btn-primary" data-confirm="Create project <?= e($number) ?> and lock this build sheet?">Create project</button>
+			<?php if ($o['customer_id']): ?>
+				<button class="btn btn-primary" data-confirm="Create project <?= e($number) ?> and lock this build sheet?">Create project</button>
+			<?php else: ?>
+				<button class="btn btn-primary" disabled title="Create the customer first">Create project</button>
+				<p class="hint">Create the customer above first.</p>
+			<?php endif; ?>
 		</form>
 
 		<?php if ($linkable): ?>

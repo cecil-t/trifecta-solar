@@ -401,6 +401,10 @@ final class PresalesController
 			flash('success', 'Marked Sold and linked to this project.' . ($filled ? ' Filled in what was blank: ' . implode(', ', $filled) . '.' : ' Nothing on the project was blank, so nothing changed.'));
 			redirect('/projects/' . $pid);
 		}
+		if (!$o['customer_id'] && ($_POST['mode'] ?? '') !== 'link') {
+			flash('error', 'Create or pick the customer first: a sold job needs one.');
+			redirect($back);
+		}
 		try {
 			$number = trim((string) ($_POST['number'] ?? ''));
 			$name = trim((string) ($_POST['name'] ?? ''));
@@ -420,9 +424,6 @@ final class PresalesController
 			$signed = $signedRaw === '' ? null : (Projects::parseDate($signedRaw) ?? throw new \InvalidArgumentException('Pick a valid contract signed date.'));
 			$allowed = $o['customer_id'] ? array_map('intval', array_column(Db::all("SELECT id FROM contacts WHERE owner_type = 'organization' AND owner_id = ?", [(int) $o['customer_id']]), 'id')) : [];
 			$contacts = array_values(array_intersect(array_map('intval', (array) ($_POST['contacts'] ?? [])), $allowed));
-			if (!$o['customer_id']) {
-				throw new \InvalidArgumentException('Pick the customer on the opportunity first.');
-			}
 			$pid = SoldProject::create($o, $d, ['number' => $number, 'name' => $name, 'signed' => $signed, 'contacts' => $contacts]);
 		} catch (\InvalidArgumentException $e) {
 			$_SESSION['old_sold'] = $_POST;
@@ -444,6 +445,45 @@ final class PresalesController
 		redirect('/presales/' . $id . '#log');
 	}
 
+	/**
+	 * The customer of this name (any case), or a new one. Returns [id, created, name as saved].
+	 *
+	 * @return array{0:int, 1:bool, 2:string}
+	 */
+	private static function customerNamed(string $name, ?string $phone = null, ?string $email = null): array
+	{
+		$dupe = Db::one("SELECT id, name FROM organizations WHERE type = 'customer' AND name = ? COLLATE NOCASE", [$name]);
+		if ($dupe) {
+			return [(int) $dupe['id'], false, (string) $dupe['name']];
+		}
+		$id = Db::insert('organizations', ['type' => 'customer', 'name' => $name, 'phone' => $phone, 'email' => $email, 'created_by' => Auth::id()]);
+		Activity::event('organization', (int) $id, 'Customer added from Sales');
+		return [(int) $id, true, $name];
+	}
+
+	/**
+	 * Make the opportunity's customer in one step: a new customer named as typed (the opportunity's
+	 * name by default), or the existing customer of that name. A sale needs one.
+	 */
+	public function customer(int $id): void
+	{
+		$o = $this->find($id);
+		$back = local_path((string) ($_POST['back'] ?? ''), '/presales/' . $id);
+		if ($o['customer_id']) {
+			redirect($back);
+		}
+		$name = mb_substr(trim((string) ($_POST['customer_name'] ?? '')), 0, 200);
+		if ($name === '') {
+			flash('error', 'Enter the customer\'s name.');
+			redirect($back);
+		}
+		[$cid, $created, $name] = self::customerNamed($name);
+		Db::update('presales_opportunities', $id, ['customer_id' => $cid, 'updated_at' => now_utc()]);
+		Activity::event('presales', $id, $created ? 'Customer "' . $name . '" created and set' : 'Customer set to "' . $name . '", already in the directory');
+		flash('success', $created ? 'Customer "' . $name . '" created. Add their phone, email and contacts on the customer page.' : 'A customer named "' . $name . '" was already in the directory, so this opportunity now uses it.');
+		redirect($back);
+	}
+
 	private function input(?int $id): array
 	{
 		$name = trim((string) ($_POST['name'] ?? ''));
@@ -453,16 +493,8 @@ final class PresalesController
 			if ($cname === '') {
 				throw new \InvalidArgumentException('Enter the new customer\'s name.');
 			}
-			$dupe = Db::value("SELECT id FROM organizations WHERE type = 'customer' AND name = ? COLLATE NOCASE", [$cname]);
-			$customerId = $dupe ?: Db::insert('organizations', [
-				'type' => 'customer', 'name' => $cname,
-				'phone' => trim((string) ($_POST['new_customer_phone'] ?? '')) ?: null,
-				'email' => trim((string) ($_POST['new_customer_email'] ?? '')) ?: null,
-				'created_by' => Auth::id(),
-			]);
-			if (!$dupe) {
-				Activity::event('organization', (int) $customerId, 'Customer added from Sales');
-			}
+			$customerId = self::customerNamed($cname, trim((string) ($_POST['new_customer_phone'] ?? '')) ?: null,
+				trim((string) ($_POST['new_customer_email'] ?? '')) ?: null)[0];
 		} elseif ((int) ($_POST['customer_id'] ?? 0)) {
 			$customerId = (int) Db::value("SELECT id FROM organizations WHERE id = ? AND type = 'customer'", [(int) $_POST['customer_id']]) ?: null;
 		}
