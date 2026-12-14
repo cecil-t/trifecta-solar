@@ -204,7 +204,8 @@ final class SoldProject
 			'salesperson_id' => $o['salesperson_id'] ?: null,
 			'customer_type' => $o['customer_type'] ?: null,
 			'is_agricultural' => (int) $o['is_agricultural'],
-			'install_type' => $d['install_type'] ?: null,
+			// The arrays' mounts when there are arrays (the saved value can predate them)
+			'install_type' => $arrays ? Projects::installValue(array_column($arrays, 'mount')) : ($d['install_type'] ?: null),
 			'racking' => $racking ? implode(', ', $racking) : null,
 			'has_pv' => $modules ? 1 : 0,
 			'has_batteries' => $batteries ? 1 : 0,

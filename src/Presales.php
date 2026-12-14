@@ -80,12 +80,13 @@ final class Presales
 		return $o['status'] === 'open' && !empty($o['follow_up_parked']) && !empty($o['follow_up_on']) && $o['follow_up_on'] > date('Y-m-d');
 	}
 
-	public const MOUNTS = ['roof' => 'Roof', 'ground' => 'Ground', 'carport' => 'Carport', 'pole' => 'Pole', 'tracker' => 'Dual-axis tracker'];
+	/** Array mounts; the keys match Projects::INSTALL_TYPES. ("Pole" was another name for a tracker: migration 063.) */
+	public const MOUNTS = ['roof' => 'Roof', 'ground' => 'Fixed ground', 'carport' => 'Carport', 'tracker' => 'Dual-axis tracker'];
 
 	public const TRIGGERS = [
 		'always'           => 'Always on',
-		'ground_work'      => 'Automatic: trenching, boring, foundations or a ground, pole or tracker array',
-		'pole_tracker'     => 'Automatic: a pole or tracker array, or tracker install type',
+		'ground_work'      => 'Automatic: trenching, boring, foundations or a ground mount array (fixed ground, carport or tracker)',
+		'pole_tracker'     => 'Automatic: a dual-axis tracker array, or tracker install type',
 		'difficult_access' => 'Automatic: an array steeper than the steep threshold; can also be checked by hand (crane work, difficult access)',
 		'manual'           => 'Checked by hand on the build sheet',
 	];
@@ -363,7 +364,8 @@ final class Presales
 
 	public const CLASS_LABELS = ['residential' => 'Residential', 'commercial' => 'Non-Residential'];
 	public const SEGMENT_LABELS = ['' => 'All jobs', 'residential' => 'Residential only', 'commercial' => 'Non-Residential only'];
-	public const MOUNT_FILTERS = ['roof' => 'Rooftop', 'ground' => 'Ground mount', 'tracker' => 'Dual-axis tracker'];
+	/** Catalog "Fits" choices, by array mount (an item with none fits every mount). */
+	public const MOUNT_FILTERS = ['roof' => 'Rooftop', 'ground' => 'Fixed ground mount', 'carport' => 'Carport', 'tracker' => 'Dual-axis tracker'];
 
 	/** Deposit amounts allowed for a class and DC size; the first is the default. */
 	public static function depositOptions(string $class, float $dcKw): array

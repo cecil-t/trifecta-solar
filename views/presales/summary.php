@@ -63,7 +63,7 @@ foreach ($lines as $i => $l) {
 		<dl class="kv">
 			<dt>Size</dt><dd><?= e(number_format($calc['dc_kw'], 2)) ?> kW DC &middot; <?= e(number_format($calc['ac_kw'], 2)) ?> kW AC<?= $calc['ratio'] !== null ? ' &middot; ' . e(number_format($calc['ratio'], 2)) . ' DC/AC' : '' ?></dd>
 			<?php if ($calc['storage_kwh'] > 0): ?><dt>Storage</dt><dd><?= e(number_format($calc['storage_kwh'], 1)) ?> kWh</dd><?php endif; ?>
-			<dt>Install</dt><dd><?= e(Projects::INSTALL_TYPES[$d['install_type']] ?? 'Not set') ?></dd>
+			<dt>Install</dt><dd><?= e(Projects::installLabel($d['install_type'], 'Not set')) ?></dd>
 			<dt>Internet</dt><dd><?= e(Projects::INVERTER_INTERNET[$d['inverter_internet']] ?? 'Not set') ?></dd>
 			<dt>Warranty</dt><dd><?= e($d['warranty_name'] ?? 'None') ?></dd>
 			<dt>Domestic</dt><dd><?= $calc['domestic_content_pct'] === null ? 'Unknown' : e(Presales::pct($calc['domestic_content_pct'])) . ' of major equipment' ?><?= $calc['domestic_unknown'] && $calc['domestic_content_pct'] !== null ? ' (' . count($calc['domestic_unknown']) . ' unknown)' : '' ?></dd>

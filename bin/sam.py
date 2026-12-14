@@ -391,6 +391,24 @@ def inverter_source(src):
 		'vdco': row['inv_snl_vdco'], 'mppt_low': row['inv_snl_mppt_low'], 'mppt_high': row['inv_snl_mppt_hi'], 'label': name}
 
 
+def scaled_inverter(inv, k):
+	"""The inverter as k of itself (k may be a fraction): in Sandia's inverter model, which SAM uses
+	for both library and datasheet inverters, n identical inverters sharing the DC equally make what
+	one inverter with Paco, Pdco, Pso and Pnt times n and C0 divided by n makes. So a run can hold an
+	exact share of the system's inverters when several runs share them."""
+	v = dict(inv['values'])
+	if inv['kind'] == 'cec':
+		for key in ('inv_snl_paco', 'inv_snl_pdco', 'inv_snl_pso', 'inv_snl_pnt', 'inv_snl_idcmax'):
+			if key in v:
+				v[key] = v[key] * k
+		if v.get('inv_snl_c0'):
+			v['inv_snl_c0'] = v['inv_snl_c0'] / k
+	else:
+		for key in ('inv_ds_paco', 'inv_ds_pso', 'inv_ds_pnt'):
+			v[key] = v[key] * k
+	return dict(inv, values=v, paco=inv['paco'] * k)
+
+
 def string_layout(modules, vmp, vdco, mppt_low, mppt_high):
 	"""Equal strings that add up to exactly `modules` for a string inverter: (per_string, strings).
 	Of the splits that do, the one whose string voltage is nearest the inverter's nominal DC voltage,
@@ -465,7 +483,98 @@ def shade_only(req):
 
 
 def system(req):
-	"""Year one of a real system, detailed model and PVWatts v8 with the same assumptions."""
+	"""Year one of a real system. One kind of panel ('module') is one run. Several ('modules', with
+	each array's 'module' an index into it) are a run per panel, since SAM's detailed model holds a
+	single module, each with its share of the inverters by DC size, then added up."""
+	mods = req.get('modules')
+	if not mods:
+		return system_one(req)
+	arrays = req.get('arrays') or []
+	shade = req.get('shade')
+	for i, a in enumerate(arrays):
+		k = a.get('module')
+		if not isinstance(k, int) or isinstance(k, bool) or not 0 <= k < len(mods):
+			raise ValueError('Array %d names no panel (module %r of %d).' % (i + 1, k, len(mods)))
+	parts = []
+	for k in range(len(mods)):
+		idx = [i for i, a in enumerate(arrays) if a['module'] == k and int(a.get('modules') or 0) > 0]
+		if idx:
+			parts.append((k, idx))
+	if not parts:
+		raise ValueError('No arrays with modules.')
+	dc = [module_source(mods[k])['w'] * sum(int(arrays[i]['modules']) for i in idx) for k, idx in parts]
+	inv_count = float(req.get('inverter_units') or max(1, int(req.get('inverter_count') or 1)))
+	runs = []
+	for (k, idx), part_dc in zip(parts, dc):
+		sub = {key: val for key, val in req.items() if key not in ('modules', 'shade', 'inverter_units')}
+		sub['module'] = mods[k]
+		sub['arrays'] = [{key: val for key, val in arrays[i].items() if key != 'module'} for i in idx]
+		sub['inverter_scale'] = inv_count * part_dc / sum(dc)
+		if shade:
+			sa = shade.get('arrays') or []
+			sub['shade'] = dict(shade, arrays=[sa[i] if i < len(sa) else None for i in idx])
+		res = system_one(sub)
+		res['panel_index'] = k   # which of the request's 'modules', so the caller can name the part
+		runs.append((idx, res))
+	return merge_runs(runs, len(arrays))
+
+
+def merge_runs(runs, n_arrays):
+	"""One reply from a run per kind of panel: totals added, each run's groups pointed back at the
+	request's own array indices, and what differs between runs listed under 'parts'."""
+	first = runs[0][1]
+	out = {key: first[key] for key in ('other_loss_percent', 'sam_adjust_percent', 'snow_modeled', 'weather_columns', 'pysam', 'library_release')}
+	kw_dc = sum(r['kw_dc'] for _, r in runs)
+	kw_ac = sum(r['kw_ac'] for _, r in runs)
+	groups, tree = [], [None] * n_arrays
+	for idx, r in runs:
+		for g in r['groups']:
+			groups.append(dict(g, members=[idx[m] for m in g['members']], module_w=r['module_w']))
+		for local, v in enumerate(r.get('tree_shading') or []):
+			tree[idx[local]] = v
+	det = [r['detailed'] for _, r in runs]
+	pvw = [r['pvwatts'] for _, r in runs]
+	add = lambda rows, key: [sum(x) for x in zip(*[row[key] for row in rows])]
+	det_annual = sum(x['annual_kwh'] for x in det)
+	mounting = [r['mounting'] for _, r in runs]
+	out.update({
+		'kw_dc': round(kw_dc, 3), 'kw_ac': round(kw_ac, 3), 'dc_ac': round(kw_dc / kw_ac, 3),
+		'module_w': None, 'modules': sum(r['modules'] for _, r in runs),
+		'module_source': '+'.join(sorted({r['module_source'] for _, r in runs})), 'inverter_source': first['inverter_source'],
+		'mlpe': first['mlpe'], 'groups': groups, 'merged': [m for _, r in runs for m in r['merged']],
+		'tree_shading': tree if any(v is not None for v in tree) else None,
+		'tree_seconds': round(sum(r['tree_seconds'] or 0 for _, r in runs), 2) if any(r['tree_seconds'] for _, r in runs) else None,
+		'detailed': {
+			'model': det[0]['model'], 'annual_kwh': det_annual, 'monthly_kwh': add(det, 'monthly_kwh'),
+			'strings': [s for x in det for s in x['strings']],
+			'scaled': None,
+			'clip_loss_percent': round(sum(x['clip_loss_percent'] * x['annual_kwh'] for x in det) / det_annual, 2) if det_annual else 0,
+			'seconds': round(sum(x['seconds'] for x in det), 2),
+		},
+		'pvwatts': {
+			'model': pvw[0]['model'], 'annual_kwh': sum(x['annual_kwh'] for x in pvw), 'monthly_kwh': add(pvw, 'monthly_kwh'),
+			'inverter_eff_percent': pvw[0]['inverter_eff_percent'], 'seconds': round(sum(x['seconds'] for x in pvw), 2),
+		},
+		'mounting': {
+			'tracking': next((m['tracking'] for m in mounting if m['tracking']), None),
+			'bifacial_module': any(m['bifacial_module'] for m in mounting),
+			'bifacial_detailed': any(m['bifacial_detailed'] for m in mounting),
+			# In one run the detailed model's bifacial setting covers all its arrays; with a run per
+			# panel it only spans roof and ground arrays when one panel is on both
+			'bifacial_roof_counted': any(m['bifacial_detailed'] and m.get('has_roof') for m in mounting),
+			'bifaciality': mounting[0]['bifaciality'],
+			'clearance_m': next((m['clearance_m'] for m in mounting if m['clearance_m']), None),
+			'rack': 'open rack' if any(m['rack'] == 'open rack' for m in mounting) else mounting[0]['rack'],
+		},
+		'parts': [{'module': r['module_label'], 'index': r['panel_index'], 'module_w': r['module_w'], 'modules': r['modules'], 'kw_dc': r['kw_dc'], 'kw_ac': r['kw_ac'],
+			'kwh_detailed': r['detailed']['annual_kwh'], 'kwh_pvwatts': r['pvwatts']['annual_kwh'], 'strings': r['detailed']['strings'],
+			'rack': r['mounting']['rack']} for _, r in runs],
+	})
+	return out
+
+
+def system_one(req):
+	"""Year one of a system with one kind of panel, detailed model and PVWatts v8 with the same assumptions."""
 	import PySAM
 	import PySAM.Pvsamv1 as pvsam
 	import PySAM.Pvwattsv8 as pvwatts
@@ -480,6 +589,12 @@ def system(req):
 	mod = module_source(req.get('module'))
 	inv = inverter_source(req.get('inverter'))
 	inv_count = max(1, int(req.get('inverter_count') or 1))
+	scale = req.get('inverter_scale') or req.get('inverter_units')
+	if scale:
+		# This run's share of inverters it shares with runs for other panels (see system()), or a
+		# fractional count standing for mixed inverters of the same total AC
+		inv = scaled_inverter(inv, float(scale))
+		inv_count = 1
 	mlpe = req.get('mlpe') or ('optimizers' if req.get('optimizers') else 'none')
 	fixed_v = mlpe in ('optimizers', 'micro')
 	pct = lambda k: max(0.0, min(99.0, float(L.get(k) or 0)))
@@ -614,6 +729,7 @@ def system(req):
 		'bifaciality': 0.7,
 		'clearance_m': round(float(clearance), 2) if bif_on else None,
 		'rack': 'open rack' if any_ground else 'roof, more than 3.5 in. standoff',
+		'has_roof': any(g['mount'] == 'roof' for g in groups),
 	}
 	m.execute()
 	# Each group's part of the year, by its subarray's DC output (the AC total split the same way)
@@ -673,7 +789,7 @@ def system(req):
 	version_file = os.path.join(LIB, 'VERSION')
 	return {
 		'kw_dc': round(kw_dc, 3), 'kw_ac': round(kw_ac, 3), 'dc_ac': round(kw_dc / kw_ac, 3),
-		'module_w': round(mod['w'], 1), 'modules': modules, 'module_source': mod['kind'], 'inverter_source': inv['kind'],
+		'module_w': round(mod['w'], 1), 'module_label': mod['label'], 'modules': modules, 'module_source': mod['kind'], 'inverter_source': inv['kind'],
 		'mlpe': mlpe, 'groups': [{k: v for k, v in g.items() if not k.startswith('tree_') or k == 'tree_diffuse'} for g in groups], 'merged': merged,
 		'tree_shading': [a['annual'] if a else None for a in tree['arrays']] if tree else None,
 		'tree_seconds': tree['seconds'] if tree else None,

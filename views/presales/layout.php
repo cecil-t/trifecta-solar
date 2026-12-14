@@ -81,7 +81,7 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 				<label><span class="sr-only">Mount</span>
 					<select id="new-mount">
 						<option value="roof">Roof</option>
-						<option value="ground">Ground</option>
+						<option value="ground">Fixed ground</option>
 						<option value="tracker">Dual-axis tracker</option>
 					</select>
 				</label>
@@ -175,7 +175,7 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 						<label>Mount
 							<select id="sel-mount">
 								<option value="roof">Roof</option>
-								<option value="ground">Ground</option>
+								<option value="ground">Fixed ground</option>
 								<option value="tracker">Dual-axis tracker</option>
 							</select>
 						</label>

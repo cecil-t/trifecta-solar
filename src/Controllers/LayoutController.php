@@ -136,9 +136,15 @@ final class LayoutController
 			$changes = Layout::syncArrays($d, $layout);
 			// Price and size follow the new panel count
 			$fresh = Designs::find((int) $d['id']);
-			$calc = Designs::calc($fresh, Designs::lines((int) $d['id']), Designs::arrays((int) $d['id']));
-			Db::update('presales_designs', (int) $d['id'], ['price_total' => $calc['price'], 'dc_watts' => $calc['dc_watts'],
+			$arrays = Designs::arrays((int) $d['id']);
+			// The arrays set the install type (a sheet whose layout has no panels keeps the one picked)
+			$install = $arrays ? Projects::installValue(array_column($arrays, 'mount')) : $fresh['install_type'];
+			$calc = Designs::calc(['install_type' => $install] + $fresh, Designs::lines((int) $d['id']), $arrays);
+			Db::update('presales_designs', (int) $d['id'], ['price_total' => $calc['price'], 'dc_watts' => $calc['dc_watts'], 'install_type' => $install,
 				'updated_by' => Auth::id(), 'updated_at' => now_utc()]);
+			if ((string) $install !== (string) $fresh['install_type']) {
+				$changes[] = 'install type ' . Projects::installLabel($fresh['install_type'], 'not set') . ' to ' . Projects::installLabel($install, 'not set');
+			}
 			if (abs((float) $d['price_total'] - $calc['price']) > 0.5) {
 				$changes[] = 'price ' . Presales::money((float) $d['price_total']) . ' to ' . Presales::money($calc['price']);
 			}

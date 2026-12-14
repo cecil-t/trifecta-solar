@@ -85,7 +85,7 @@ $qs = static fn (array $over) => '/projects?' . http_build_query(array_filter(ar
 				<td class="num"><?= $p['dc_kw'] !== null ? number_format($p['dc_kw'], 1) : '' ?></td>
 				<?php
 				$scope = array_filter([
-					$p['install_type'] ? Projects::INSTALL_TYPES[$p['install_type']] : null,
+					Projects::installLabel($p['install_type']) ?: null,
 					$p['has_batteries'] ? 'Batteries' . ($p['batt_kwh'] ? ' ' . rtrim(rtrim(number_format($p['batt_kwh'], 1), '0'), '.') . ' kWh' : '') : null,
 				]);
 				?>

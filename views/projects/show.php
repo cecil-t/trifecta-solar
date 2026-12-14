@@ -239,7 +239,7 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 			<?php if ($eq['batteries']): ?>
 				<dt>Batteries</dt><dd><?php foreach ($eq['batteries'] as $b): ?><div><?= (int) $b['qty'] ?> &times; <?= $b['kwh'] ? $fmtNum($b['kwh']) . ' kWh' : 'battery' ?><?= $b['kw'] ? ' / ' . $fmtNum($b['kw']) . ' kW' : '' ?><?= $b['description'] ? ' <span class="muted">' . e($b['description']) . '</span>' : '' ?></div><?php endforeach; ?></dd>
 			<?php endif; ?>
-			<dt>Install</dt><dd><?= e(Projects::INSTALL_TYPES[$p['install_type']] ?? '') ?><?= $p['racking'] ? ' &middot; ' . e($p['racking']) : '' ?></dd>
+			<dt>Install</dt><dd><?= e(Projects::installLabel($p['install_type'])) ?><?= $p['racking'] ? ' &middot; ' . e($p['racking']) : '' ?></dd>
 		</dl>
 		<?php if ($roofs): ?>
 			<details class="roof-details">
@@ -269,7 +269,7 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 					<p class="roof-mismatch small">Arrays total <?= $roofPanels ?> panels; the module lines total <?= (int) $totals['panels'] ?>.</p>
 				<?php endif; ?>
 			</details>
-		<?php elseif ($p['install_type'] === 'roof'): ?>
+		<?php elseif (Projects::hasRoof($p['install_type'])): ?>
 			<p class="muted small roof-none">No arrays yet. <a href="/projects/<?= (int) $p['id'] ?>/edit#roof-block">Add arrays</a></p>
 		<?php endif; ?>
 		<?php if ($sold && $sold['has_layout']): ?>

@@ -113,7 +113,7 @@ $priceUrl = '/projects/' . $id . '/summary' . ($showPrice ? '?price=0' : '');
 			<?php if ($p['has_batteries'] || $eq['batteries']): ?><div><span class="m-num"><?= $fmtNum($totals['storage_kwh'], 1) ?></span><span class="m-label">kWh storage</span></div><?php endif; ?>
 		</div>
 		<dl class="kv">
-			<dt>Install</dt><dd><?= e(Projects::INSTALL_TYPES[$p['install_type']] ?? '') ?: $notSet ?></dd>
+			<dt>Install</dt><dd><?= e(Projects::installLabel($p['install_type'])) ?: $notSet ?></dd>
 			<dt>Racking</dt><dd><?= $p['racking'] ? e($p['racking']) : $notSet ?></dd>
 			<dt>Internet</dt><dd><?= isset(Projects::INVERTER_INTERNET[$p['inverter_internet'] ?? '']) ? e(Projects::INVERTER_INTERNET[$p['inverter_internet']]) : $notSet ?></dd>
 			<?php if ($p['bill_name'] || $p['utility_account'] || $p['utility_meter']): ?>
@@ -162,7 +162,7 @@ $priceUrl = '/projects/' . $id . '/summary' . ($showPrice ? '?price=0' : '');
 	<?php endif; ?>
 </section>
 
-<?php if ($roofs || $p['install_type'] === 'roof'): ?>
+<?php if ($roofs || Projects::hasRoof($p['install_type'])): ?>
 	<section class="sheet-sec sheet-wide sheet-keep">
 		<h2>Arrays</h2>
 		<?php if ($roofs): ?>

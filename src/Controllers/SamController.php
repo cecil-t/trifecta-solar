@@ -239,7 +239,7 @@ final class SamController
 		set_time_limit(300);
 		$rows = [];
 		$projects = Db::all("SELECT id, project_number, name, site_city, install_type, geo_lat, geo_lon FROM projects
-			WHERE geo_lat IS NOT NULL AND geo_lon IS NOT NULL AND (install_type = 'roof' OR install_type IS NULL OR install_type = '')
+			WHERE geo_lat IS NOT NULL AND geo_lon IS NOT NULL AND (',' || install_type || ',' LIKE '%,roof,%' OR install_type IS NULL OR install_type = '')
 			ORDER BY project_number DESC LIMIT 60");
 		foreach ($projects as $p) {
 			$bi = GoogleMaps::buildingInsights((float) $p['geo_lat'], (float) $p['geo_lon']);

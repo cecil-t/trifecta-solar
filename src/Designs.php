@@ -13,7 +13,7 @@ final class Designs
 	public const SNAPSHOT = ['name', 'qty_rule', 'price', 'shipping', 'setup_cost', 'min_total', 'tax_class', 'watts', 'ac_kw',
 		'kwh', 'kw', 'ext_warranty_years', 'ext_warranty_cost', 'siw_cost', 'warranty_text', 'domestic_content_pct', 'feoc_ok', 'needs_mlpe', 'pricing', 'pays_sales',
 		'cec_name', 'cec_units', 'spec', 'degradation_first_pct', 'degradation_annual_pct', 'product_warranty_years', 'performance_warranty_years',
-		'length_mm', 'width_mm'];
+		'length_mm', 'width_mm', 'mounts'];
 	/** The fields that make a line's price differ from the catalog today. */
 	private const PRICE_FIELDS = ['price', 'shipping', 'setup_cost', 'min_total', 'ext_warranty_cost', 'siw_cost', 'tax_class', 'pricing', 'pays_sales'];
 
@@ -227,7 +227,9 @@ final class Designs
 
 		$f = [];
 		$f['name'] = trim((string) ($post['name'] ?? '')) ?: $d['name'];
-		$f['install_type'] = array_key_exists((string) ($post['install_type'] ?? ''), Projects::INSTALL_TYPES) ? $post['install_type'] : null;
+		// The select shows only on a sheet with no arrays; arrays set it below. With neither, the saved value stays.
+		$f['install_type'] = !array_key_exists('install_type', $post) ? ($d['install_type'] ?? null)
+			: Projects::installValue(explode(',', (string) $post['install_type']));
 		$f['inverter_internet'] = array_key_exists((string) ($post['inverter_internet'] ?? ''), Projects::INVERTER_INTERNET) ? $post['inverter_internet'] : null;
 		$f['tax_exempt'] = empty($post['tax_exempt']) ? 0 : 1;
 		// Unit slips (a percent typed as a fraction, cents in a dollars field) stop a full save only
@@ -414,6 +416,8 @@ final class Designs
 				} else {
 					$snap = self::snapshot($catalog[$itemId]);
 				}
+				// "Fits" decides which arrays an automatic quantity counts; it follows the catalog on every save
+				$snap['mounts'] = $catalog[$itemId]['mounts'];
 				$snap['category'] = $cat;
 				$ovr = $num($r['override'] ?? '', 'Price override for ' . $snap['name']);
 				$why = trim((string) ($r['override_reason'] ?? ''));
@@ -486,6 +490,8 @@ final class Designs
 				'material' => $r['mount'] === 'roof' && array_key_exists((string) ($a['material'] ?? ''), Projects::ROOF_MATERIALS) ? $a['material'] : ($a ? null : $r['material']),
 				'azimuth' => $r['azimuth'], 'tilt' => $r['tilt'], 'panels' => $r['panels'],
 				'shading_pct' => $a ? $shade : $r['shading_pct'], 'shading_note' => $a ? ($note !== '' ? mb_substr($note, 0, 200) : null) : $r['shading_note'],
+				// Set by the site layout, never by this form (saving the build sheet used to drop the trees' share)
+				'tree_shading_pct' => $r['tree_shading_pct'] ?? null, 'module_key' => $r['module_key'] ?? null,
 				'layout_key' => $r['layout_key'], 'sort_order' => count($arrays) + 1];
 		};
 		foreach ($master ? [] : (array) ($post['arrays'] ?? []) as $i => $a) {
@@ -527,6 +533,7 @@ final class Designs
 				'azimuth' => $mount === 'tracker' || $az === null ? null : (int) $az, 'tilt' => $tilt,
 				'panels' => $panels === null ? null : (int) $panels,
 				'shading_pct' => $shade, 'shading_note' => $shadeNote !== '' ? mb_substr($shadeNote, 0, 200) : null,
+				'module_key' => preg_match('/^[a-z][a-z0-9]{0,20}$/', (string) ($a['module_key'] ?? '')) ? (string) $a['module_key'] : null,
 				'sort_order' => count($arrays) + 1];
 		}
 		foreach ($drawn as $r) {   // drawn arrays not on the form stay as they are
@@ -579,6 +586,10 @@ final class Designs
 		// A build sheet keeps the trench settings and part prices it was first priced with
 		$f['trench_basis'] = $d['trench_basis'] ?? null;
 
+		// The arrays set the install type (more than one for a hybrid); the select is for a sheet with none yet
+		if ($arrays) {
+			$f['install_type'] = Projects::installValue(array_column($arrays, 'mount'));
+		}
 		return [$f, $lines, $arrays, ['trenches' => $trenches, 'circuits' => $circuits]];
 	}
 
@@ -829,9 +840,32 @@ final class Designs
 		if ($needs && !$hasMlpe) {
 			$out[] = implode(', ', array_unique($needs)) . ' needs an optimizer on every module. Add one under Optimizers, micros and rapid shutdown.';
 		}
-		$roof = ($d['install_type'] ?? '') === 'roof' || in_array('roof', array_column($arrays, 'mount'), true);
+		$roof = Projects::hasRoof($d['install_type'] ?? null) || in_array('roof', array_column($arrays, 'mount'), true);
 		if ($roof && !$hasMlpe && !$needs && $calc['panels'] > 0) {
 			$out[] = 'Rooftop arrays need rapid shutdown. Add an optimizer, microinverter or rapid shutdown line.';
+		}
+		// Racking: panels on each mount need a racking line that fits it (catalog Fits; none fits every mount).
+		// An automatic racking quantity counts only the arrays it fits, so a mount without one is left unpriced.
+		$rackFits = [];
+		$rackAll = false;
+		foreach ($calc['lines'] as $l) {
+			if (($l['category'] ?? '') === 'racking') {
+				$fits = Projects::installTypes($l['mounts'] ?? null);
+				$rackAll = $rackAll || !$fits;
+				$rackFits = [...$rackFits, ...$fits];
+			}
+		}
+		if ($rackFits && !$rackAll) {
+			$bare = [];
+			foreach ($arrays as $a) {
+				$m = (string) ($a['mount'] ?? 'roof') === 'pole' ? 'tracker' : (string) ($a['mount'] ?? 'roof');
+				if ((int) ($a['panels'] ?? 0) > 0 && !in_array($m, $rackFits, true)) {
+					$bare[$m] = ($bare[$m] ?? 0) + (int) $a['panels'];
+				}
+			}
+			foreach ($bare as $m => $n) {
+				$out[] = $n . ' panel' . ($n === 1 ? '' : 's') . ' on ' . strtolower(Presales::MOUNTS[$m] ?? $m) . ' arrays have no racking line that fits them. Add one for that mount.';
+			}
 		}
 		// Is the quote complete: the core equipment, labor, permits and interconnection
 		$has = [];

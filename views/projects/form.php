@@ -202,14 +202,16 @@ $tiltVal = static fn ($t) => is_numeric($t) ? rtrim(rtrim(number_format((float) 
 				</div>
 				<small class="hint">Decides which template tasks apply (panels, SREC, battery commissioning). Turning one on later adds its missing tasks; turning one off never deletes tasks.</small>
 			</div>
-			<label>Install type
-				<select name="install_type">
-					<option value="">Choose</option>
+			<div class="checkfield">
+				<span class="field-label">Install type</span>
+				<div class="boxrow">
+					<?php $installNow = $v('install_type'); $installHave = Projects::installTypes(is_array($installNow) ? Projects::installValue(array_filter($installNow, 'is_string')) : (string) $installNow); ?>
 					<?php foreach (Projects::INSTALL_TYPES as $k => $label): ?>
-						<option value="<?= $k ?>" <?= $sel($v('install_type'), $k) ?>><?= e($label) ?></option>
+						<label class="boxwrap"><input type="checkbox" name="install_type[]" value="<?= e($k) ?>" <?= in_array($k, $installHave, true) ? 'checked' : '' ?>> <?= e($label) ?></label>
 					<?php endforeach; ?>
-				</select>
-			</label>
+				</div>
+				<small class="hint">Check each one on a job with more than one, such as a tracker plus a roof array.</small>
+			</div>
 			<label>Installer
 				<select name="installer_org_id">
 					<option value="">Trifecta (in-house)</option>

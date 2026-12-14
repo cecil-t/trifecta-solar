@@ -143,7 +143,7 @@ final class YieldEstimate
 		$runArrays = [];
 		foreach ($run['groups'] ?? [] as $g) {
 			$runArrays[] = ['mount' => self::mount((string) $g['mount']), 'tilt' => (float) $g['tilt'], 'azimuth' => (float) $g['azimuth'],
-				'kw' => (int) $g['modules'] * (float) ($run['module_w'] ?? 0) / 1000, 'shading' => (float) $g['shading']];
+				'kw' => (int) $g['modules'] * (float) ($g['module_w'] ?? $run['module_w'] ?? 0) / 1000, 'shading' => (float) $g['shading']];
 		}
 
 		$need = array_values(array_unique(array_merge(

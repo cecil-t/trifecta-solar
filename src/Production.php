@@ -110,6 +110,10 @@ final class Production
 		}
 		$groups = $prod['groups'] ?? [];
 		$offRoof = array_values(array_filter($groups, static fn ($g) => ($g['mount'] ?? 'roof') !== 'roof'));
+		// With a run per panel, only off-roof arrays whose own panel is bifacial count it
+		if (isset($prod['parts'])) {
+			$offRoof = array_values(array_filter($offRoof, static fn ($g) => !empty($g['bifacial_pvwatts'])));
+		}
 		$num = static fn (float $v, int $d = 2): string => $d > 0 ? rtrim(rtrim(number_format($v, $d, '.', ''), '0'), '.') : number_format($v, 0, '.', '');
 		$out = [];
 		if (!empty($m['tracking'])) {
@@ -125,12 +129,17 @@ final class Production
 				. (!empty($m['clearance_m']) ? ', panels ' . $num((float) $m['clearance_m']) . ' m above the ground' : '')
 				. ', ground coverage ratio ' . implode(' / ', $gcrs) . ' (panel width over the spacing between rows)'
 				. ', ground reflectance from the weather data (0.2 where it has none)';
-			if (count($offRoof) < count($groups)) {
-				$bif .= '. The detailed model sets this for the whole system, so it counts the roof arrays too; PVWatts counts it per array';
+			// One run's detailed model sets bifacial for all its arrays; with a run per panel
+			// (mounting['bifacial_roof_counted']) that only reaches roof arrays sharing a panel with ground ones
+			$roofCounted = $m['bifacial_roof_counted'] ?? (count($offRoof) < count($groups));
+			if ($roofCounted) {
+				$bif .= '. The detailed model sets this for all arrays of a panel, so it counts roof arrays with the same panel too; PVWatts counts it per array';
 			}
 		}
 		$out[] = ['Bifacial gain', $bif];
-		$out[] = ['Panel cooling', $offRoof ? 'Open rack (air on both sides)' : 'Roof mount, more than 3.5 in. off the roof'];
+		$racks = array_unique(array_column($prod['parts'] ?? [], 'rack'));
+		$out[] = ['Panel cooling', count($racks) > 1 ? 'Open rack (air on both sides) for a panel with arrays off the roof; roof mount, more than 3.5 in. off the roof, for a panel on roofs only'
+			: ($offRoof ? 'Open rack (air on both sides)' : 'Roof mount, more than 3.5 in. off the roof')];
 		return $out;
 	}
 
@@ -172,37 +181,50 @@ final class Production
 			$missing[] = 'The site\'s map point: edit the opportunity and Look up the site address (or type the point).';
 		}
 
-		// Module: one type
+		// Modules: one SAM run per kind of panel. Lines of the same model (domestic content or
+		// B-grade versions of one panel) are one kind.
 		$mods = [];
 		foreach ($lines as $i => $l) {
 			if ($l['category'] === 'modules' && $qty($i) > 0) {
 				$mods[] = [$i, $l];
 			}
 		}
-		$moduleReq = null;
-		$moduleCount = 0;
-		$moduleW = 0.0;
+		$kinds = [];     // model id => ['lines' => [[i, line]...], 'model' => ?array]
+		$kindOf = [];    // Layout::moduleKey of a line => model id
+		foreach ($mods as [$i, $l]) {
+			// Arrays name a panel by its line's key: lines sharing one (the same catalog item picked twice,
+			// or custom lines of one name) are one kind, on the first line's model
+			if (isset($kindOf[Layout::moduleKey($l)])) {
+				$kinds[$kindOf[Layout::moduleKey($l)]]['lines'][] = [$i, $l];
+				continue;
+			}
+			$mm = $model($l);
+			$id = $mm === null ? 'line:' . ($l['catalog_item_id'] ?? $l['name']) : (isset($mm['cec']) ? 'cec:' . $mm['cec'] : 'spec:' . json_encode($mm['spec']));
+			$kinds[$id] ??= ['lines' => [], 'model' => $mm];
+			$kinds[$id]['lines'][] = [$i, $l];
+			$kindOf[Layout::moduleKey($l)] = $id;
+		}
+		$moduleReqs = [];   // model id => request entry
+		$kindCount = [];    // model id => modules on the build sheet
 		if (!$mods) {
 			$missing[] = 'A module line with a quantity.';
-		} elseif (count(array_unique(array_map(static function ($m) use ($model) {
-			// Lines of the same module (domestic content or B-grade versions of one panel) model as one
-			$mm = $model($m[1]);
-			return $mm === null ? 'line:' . ($m[1]['catalog_item_id'] ?? $m[1]['name']) : (isset($mm['cec']) ? 'cec:' . $mm['cec'] : 'spec:' . json_encode($mm['spec']));
-		}, $mods))) > 1) {
-			$missing[] = 'One module model: production models a single module, and this build sheet\'s modules are different models (SAM CEC model or spec sheet).';
-		} else {
-			[$i, $l] = $mods[0];
-			$moduleCount = (int) round(array_sum(array_map(static fn ($m) => $qty($m[0]), $mods)));
-			$moduleW = (float) $l['watts'];
-			if (count($mods) > 1) {
-				$notes[] = count($mods) . ' module lines of the same model are modeled together as ' . $l['name'] . '.';
+		}
+		foreach ($kinds as $id => $k) {
+			[$i, $l] = $k['lines'][0];
+			$kindCount[$id] = (int) round(array_sum(array_map(static fn ($m) => $qty($m[0]), $k['lines'])));
+			if (count($k['lines']) > 1) {
+				$notes[] = count($k['lines']) . ' module lines of the same model are modeled together as ' . $l['name'] . '.';
 			}
-			$m = $model($l);
-			if (!$m) {
+			if (!$k['model']) {
 				$missing[] = 'A SAM model for the module "' . $l['name'] . '": set its SAM (CEC) model, or enter its spec sheet, in the catalog.';
 			} else {
-				$moduleReq = isset($m['cec']) ? $m['cec'] : ['spec' => $m['spec'] + ['watts' => $moduleW]];
+				$moduleReqs[$id] = isset($k['model']['cec']) ? $k['model']['cec'] : ['spec' => $k['model']['spec'] + ['watts' => (float) $l['watts']]];
 			}
+		}
+		$kindIds = array_keys($kinds);
+		$mixed = count($kindIds) > 1;
+		if ($mixed) {
+			$notes[] = count($kindIds) . ' kinds of panel are modeled in separate runs, one per panel, sharing the inverters by DC size, then added up.';
 		}
 
 		// Inverters or microinverters
@@ -226,6 +248,8 @@ final class Production
 		}
 		$invReq = null;
 		$invCount = 0;
+		$invUnits = null;   // a fractional count, for mixed inverters
+		$exact = false;
 		$mlpe = 'none';
 		$pick = static function (array $set) use ($qty): array {
 			usort($set, static fn ($a, $b) => $qty($b[0]) * (float) $b[1]['ac_kw'] <=> $qty($a[0]) * (float) $a[1]['ac_kw']);
@@ -249,7 +273,10 @@ final class Production
 				$totalAc = array_sum(array_map(static fn ($x) => $qty($x[0]) * (float) $x[1]['ac_kw'], $set));
 				$invCount = max(1, (int) round($totalAc / $unitAc));
 				if (count(array_unique(array_map(static fn ($x) => (string) ($x[1]['catalog_item_id'] ?? $x[1]['name']), $set))) > 1) {
-					$notes[] = 'Mixed inverters are modeled as ' . $invCount . ' x ' . $l['name'] . ($m['units'] > 1 ? ' units' : '') . ' (the same total AC).';
+					// Not a whole number of the largest one: SAM models the exact fraction (bin/sam.py scaled_inverter)
+					$invUnits = round($totalAc / $unitAc, 4);
+					$exact = abs($invUnits - $invCount) > 0.001;
+					$notes[] = 'Mixed inverters are modeled as ' . ($exact ? rtrim(rtrim(number_format($invUnits, 2, '.', ''), '0'), '.') : $invCount) . ' x ' . $l['name'] . ($m['units'] > 1 ? ' units' : '') . ' (the same total AC).';
 				} elseif ($m['units'] > 1) {
 					$notes[] = $l['name'] . ' is modeled as ' . $invCount . ' library units of ' . rtrim(rtrim(number_format($unitAc, 2, '.', ''), '0'), '.') . ' kW.';
 				}
@@ -257,10 +284,16 @@ final class Production
 			}
 		}
 
-		// Arrays
+		// Arrays, each with its kind of panel: the array's own, else the site layout's, else the
+		// only kind there is
+		$layoutMods = [];
+		foreach ((Layout::decode($d['layout_json'] ?? null)['arrays'] ?? []) as $la) {
+			$layoutMods[(string) ($la['key'] ?? '')] = (string) ($la['mod'] ?? '');
+		}
 		$arr = [];
 		$arrKeys = [];   // the site layout key of each array sent (null for a typed one)
 		$panels = 0;
+		$kindPanels = array_fill_keys($kindIds, 0);
 		foreach ($arrays as $a) {
 			$n = (int) ($a['panels'] ?? 0);
 			if ($n <= 0) {
@@ -269,18 +302,38 @@ final class Production
 			$panels += $n;
 			$mount = (string) ($a['mount'] ?? 'roof');
 			$name = trim((string) ($a['name'] ?? '')) ?: 'an array';
+			$kind = null;
+			if ($mixed) {
+				$mk = (string) ($a['module_key'] ?? '') ?: ($layoutMods[(string) ($a['layout_key'] ?? '')] ?? '');
+				$kind = $kindOf[$mk] ?? null;
+				if ($kind === null) {
+					$missing[] = ($a['layout_key'] ?? '') !== ''
+						? 'The panel on ' . $name . ': open the site layout, check the panel on that array, and save it (the module lines changed since).'
+						: 'The panel on ' . $name . ': pick it in the arrays (this build sheet has ' . count($kindIds) . ' kinds of panel).';
+					continue;
+				}
+				$kindPanels[$kind] += $n;
+			}
 			if ($mount !== 'tracker' && ($a['azimuth'] === null || $a['azimuth'] === '' || $a['tilt'] === null || $a['tilt'] === '')) {
 				$missing[] = 'Azimuth and tilt on ' . $name . '.';
 				continue;
 			}
 			$arr[] = ['azimuth' => $mount === 'tracker' ? 180 : (float) $a['azimuth'], 'tilt' => $mount === 'tracker' ? 0 : (float) $a['tilt'],
-				'modules' => $n, 'mount' => $mount, 'shading' => (float) ($a['shading_pct'] ?? 0)];
+				'modules' => $n, 'mount' => $mount, 'shading' => (float) ($a['shading_pct'] ?? 0)]
+				+ ($mixed ? ['module' => array_search($kind, $kindIds, true)] : []);
 			$arrKeys[] = ($a['layout_key'] ?? '') !== '' ? (string) $a['layout_key'] : null;
 		}
+		$moduleCount = (int) array_sum($kindCount);
 		if ($panels === 0) {
 			$missing[] = 'Arrays with their panels, azimuth and tilt.';
-		} elseif ($moduleCount && $panels !== $moduleCount) {
+		} elseif (!$mixed && $moduleCount && $panels !== $moduleCount) {
 			$missing[] = 'Panels on arrays (' . $panels . ') to match the module count (' . $moduleCount . ').';
+		} elseif ($mixed) {
+			foreach ($kindIds as $id) {
+				if ($kindPanels[$id] !== $kindCount[$id]) {
+					$missing[] = 'Panels on arrays with the ' . $kinds[$id]['lines'][0][1]['name'] . ' (' . $kindPanels[$id] . ') to match its module lines (' . $kindCount[$id] . ').';
+				}
+			}
 		}
 
 		if (!Sam::installed()) {
@@ -293,7 +346,7 @@ final class Production
 			return ['missing' => $missing, 'notes' => $notes, 'request' => null, 'key' => null];
 		}
 		$request = [
-			'module' => $moduleReq,
+			'module' => $mixed ? null : $moduleReqs[$kindIds[0]],
 			'inverter' => $invReq,
 			'inverter_count' => $invCount,
 			'mlpe' => $mlpe,
@@ -302,6 +355,14 @@ final class Production
 				'optimizer' => Presales::num('production_optimizer_loss')],
 			'sam_adjust' => Presales::num('production_sam_adjust'),
 		];
+		if ($exact) {
+			$request['inverter_units'] = $invUnits;
+		}
+		if ($mixed) {
+			// One run per kind of panel in bin/sam.py; each array's 'module' indexes this list
+			unset($request['module']);
+			$request['modules'] = array_map(static fn ($id) => $moduleReqs[$id], $kindIds);
+		}
 		// Trees on the site layout: their shading goes in hour by hour, on top of the typed shading
 		$geo = $d ? Layout::shadeGeometry(Layout::decode($d['layout_json'] ?? null)) : null;
 		if ($geo) {
@@ -320,7 +381,9 @@ final class Production
 			$keyParts[] = 'strings-2';
 		}
 		return ['missing' => [], 'notes' => $notes, 'request' => $request,
-			'key' => substr(sha1(json_encode($keyParts)), 0, 16)];
+			'key' => substr(sha1(json_encode($keyParts)), 0, 16),
+			// The build sheet's name for each panel in 'modules', for the split run's parts
+			'panel_names' => $mixed ? array_map(static fn ($id) => (string) $kinds[$id]['lines'][0][1]['name'], $kindIds) : []];
 	}
 
 	/** Run SAM for a ready build sheet and keep the result on it. Returns the reply (ok false with error on failure). */
@@ -331,6 +394,9 @@ final class Production
 			return $reply;
 		}
 		$reply['notes'] = $in['notes'];
+		foreach ($reply['parts'] ?? [] as $pi => $part) {
+			$reply['parts'][$pi]['name'] = $in['panel_names'][$part['index'] ?? -1] ?? $part['module'];
+		}
 		$reply['settings'] = ['model' => Presales::setting('production_model'), 'other_loss' => Presales::num('production_other_loss'),
 			'optimizer_loss' => Presales::num('production_optimizer_loss'), 'sam_adjust' => Presales::num('production_sam_adjust')];
 		Db::update('presales_designs', (int) $d['id'], ['production_json' => json_encode($reply), 'production_at' => now_utc(), 'production_key' => $in['key']]);

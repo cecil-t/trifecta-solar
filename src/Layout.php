@@ -608,6 +608,7 @@ final class Layout
 			$drawn[$la['key']] = $la;
 		}
 		$first = self::module($lines);
+		$byKey = array_column(self::modules($lines), null, 'key');
 		$rows = [];
 		foreach (array_values($arrays) as $i => $a) {
 			$la = $drawn[$a['layout_key'] ?? ''] ?? null;
@@ -616,7 +617,9 @@ final class Layout
 				$rows[$i] = ['area' => $m['length'] && $m['width'] ? count($la['cells']) * $m['length'] * $m['width'] : null,
 					'perimeter' => self::perimeter($layout, $la)];
 			} else {
-				$rows[$i] = ['area' => $first && $first['length'] && $first['width'] ? (int) ($a['panels'] ?? 0) * $first['length'] * $first['width'] : null,
+				// A typed array's own panel when it names one (sheets with more than one), else the first
+				$m = $byKey[(string) ($a['module_key'] ?? '')] ?? $first;
+				$rows[$i] = ['area' => $m && $m['length'] && $m['width'] ? (int) ($a['panels'] ?? 0) * $m['length'] * $m['width'] : null,
 					'perimeter' => null];
 			}
 		}
@@ -732,7 +735,7 @@ final class Layout
 			$row = ['name' => $a['name'], 'mount' => $a['mount'], 'azimuth' => $fixed ? ((int) round($a['az'])) % 360 : null,
 				'tilt' => $fixed ? round((float) $a['pitch'], 1) : null, 'panels' => count($a['cells']),
 				'material' => $a['mount'] === 'roof' ? ($a['material'] ?? null) : null, 'shading_pct' => $a['shade'] ?? null, 'shading_note' => $a['shade_note'] ?? null,
-				'tree_shading_pct' => $a['tree'] ?? null];
+				'tree_shading_pct' => $a['tree'] ?? null, 'module_key' => ($a['mod'] ?? '') !== '' ? (string) $a['mod'] : null];
 			$old = $have[$a['key']] ?? null;
 			if (!$old) {
 				Db::insert('presales_design_arrays', $row + ['design_id' => $id, 'layout_key' => $a['key'], 'sort_order' => ++$sort]);
@@ -745,6 +748,9 @@ final class Layout
 			}
 			if ((int) $old['panels'] !== $row['panels']) {
 				$diff[] = (int) $old['panels'] . ' to ' . $row['panels'] . ' panels';
+			}
+			if (($old['module_key'] ?? null) !== null && $old['module_key'] !== $row['module_key']) {
+				$diff[] = 'panel changed';
 			}
 			$oldAz = $old['azimuth'] === null ? null : (int) $old['azimuth'];
 			$tiltMoved = ($old['tilt'] === null) !== ($row['tilt'] === null) || abs((float) $old['tilt'] - (float) $row['tilt']) > 0.05;
@@ -762,7 +768,7 @@ final class Layout
 				$diff[] = 'tree shading ' . ($oldTree === null ? 'none' : (float) $oldTree . '%') . ' to ' . ($row['tree_shading_pct'] === null ? 'none' : $row['tree_shading_pct'] . '%');
 			}
 			$quiet = (string) $old['material'] !== (string) $row['material'] || (string) $old['shading_note'] !== (string) $row['shading_note']
-				|| ($treeMoved && $treeZero);
+				|| ($treeMoved && $treeZero) || (($old['module_key'] ?? null) === null && $row['module_key'] !== null);
 			if ($diff || $quiet) {
 				Db::update('presales_design_arrays', (int) $old['id'], $row);
 			}

@@ -55,7 +55,11 @@
 			const clone = last.cloneNode(true);
 			clone.querySelectorAll('input, select, textarea').forEach((i) => {
 				if (i.type === 'checkbox' || i.type === 'radio') i.checked = false;
-				else if (i.tagName === 'SELECT') i.selectedIndex = i.classList.contains('array-mount') ? last.querySelector('.array-mount').selectedIndex : 0;
+				else if (i.tagName === 'SELECT') {
+					// A new array starts on the last one's mount and panel
+					const keep = ['array-mount', 'array-module'].find((c) => i.classList.contains(c));
+					i.selectedIndex = keep && last.querySelector('.' + keep) ? last.querySelector('.' + keep).selectedIndex : 0;
+				}
 				else i.value = '';
 				if (i.dataset.defaultChecked) i.checked = true;
 			});
@@ -72,7 +76,7 @@
 						if (/azimuth/.test(n.name)) n.max = '359';
 					}
 				});
-				clone.querySelectorAll('select[data-name]').forEach((n) => { n.name = n.dataset.name; n.disabled = false; delete n.dataset.name; });
+				clone.querySelectorAll('select[data-name]').forEach((n) => { n.name = n.dataset.name; n.disabled = false; delete n.dataset.name; n.removeAttribute('title'); });
 				clone.querySelectorAll('[data-typed-only]').forEach((n) => { n.hidden = false; });
 			}
 			clone.classList.remove('has-flag', 'has-changed', 'is-steep');
@@ -285,34 +289,61 @@
 		wrap.append(compass, pitch, label);
 	}
 
-	// ---- Install type limits racking and foundations; other options stay. Options are rebuilt
-	// from a saved copy because a hidden <option> still shows on iPhones.
+	// ---- The sheet's mounts limit racking and foundations to items that fit any of them (a hybrid
+	// offers both kinds); other options stay. The mounts are the arrays' (typed or drawn), or the
+	// install type before there are arrays. Options are rebuilt from a saved copy because a hidden
+	// <option> still shows on iPhones.
 	const installSel = document.getElementById('install-type');
+	const installDerived = document.getElementById('install-derived');
 	const masters = new Map();
+	function sheetMounts() {
+		// Typed arrays as they are now; arrays drawn on the site layout come from the page
+		// (a typed row counts once it has something in it, as the server only keeps those)
+		const kept = (row) => row.classList.contains('is-drawn') || Array.from(row.querySelectorAll('input[name$="[name]"], input[name$="[panels]"], input[name$="[tilt]"], input[name$="[azimuth]"], input[name$="[shading_pct]"]')).some((i) => i.value.trim() !== '');
+		const rows = Array.from(form.querySelectorAll('.eq-arrays .array-row'));
+		const mounts = rows.filter(kept).map((r) => r.querySelector('.array-mount').value).filter(Boolean);
+		if (mounts.length) return [...new Set(mounts)];
+		if (!rows.length && installDerived && installDerived.dataset.mounts) return installDerived.dataset.mounts.split(',');
+		return installSel && installSel.value ? [installSel.value] : [];
+	}
 	function filterOptions(sel) {
 		if (!masters.has(sel)) masters.set(sel, Array.from(sel.options).map((o) => o.cloneNode(true)));
-		const type = installSel ? installSel.value : '';
+		const types = sheetMounts();
 		const cur = sel.value;
-		const keep = masters.get(sel).filter((o) => !type || !o.dataset.mounts || o.dataset.mounts.split(',').includes(type) || o.value === cur);
-		if (keep.length === sel.options.length) return;
+		const keep = masters.get(sel).filter((o) => !types.length || !o.dataset.mounts || o.dataset.mounts.split(',').some((m) => types.includes(m)) || o.value === cur);
+		if (keep.map((o) => o.value).join('|') === Array.from(sel.options).map((o) => o.value).join('|')) return;
 		sel.textContent = '';
 		keep.forEach((o) => sel.appendChild(o.cloneNode(true)));
 		sel.value = cur;
 	}
 	const filterAll = () => form.querySelectorAll('.pl-block[data-cat="racking"] .pl-select, .pl-block[data-cat="foundation"] .pl-select').forEach(filterOptions);
-	if (installSel) installSel.addEventListener('change', filterAll);
-	// Switching to Rooftop opens Structural analysis if it is still folded
-	if (installSel) {
-		installSel.addEventListener('change', () => {
-			if (installSel.value !== 'roof' || hiddenList().includes('structural')) return;
-			const block = form.querySelector('.pl-block[data-cat="structural"][hidden]');
-			if (!block) return;
-			block.hidden = false;
-			const btn = form.querySelector('[data-show-cat="structural"]');
-			if (btn) btn.remove();
-			const more = form.querySelector('.pl-more');
-			if (more && !more.querySelector('[data-show-cat]')) more.remove();
-		});
+	// The install type shown on a sheet with arrays follows their mounts
+	function showInstallType() {
+		if (!installDerived) return;
+		let labels = {};
+		try { labels = JSON.parse(installDerived.dataset.labels || '{}'); } catch (err) { labels = {}; }
+		const types = sheetMounts();
+		const names = Object.keys(labels).filter((k) => types.includes(k)).map((k) => labels[k]);
+		installDerived.textContent = names.length ? names.join(' + ') : 'Not set';
+	}
+	function mountsChanged() {
+		filterAll();
+		showInstallType();
+		openStructural();
+	}
+	if (installSel) installSel.addEventListener('change', mountsChanged);
+	form.addEventListener('change', (e) => { if (e.target.closest('.array-mount')) mountsChanged(); });
+	form.addEventListener('click', (e) => { if (e.target.closest('.eq-arrays .row-del, .eq-arrays .row-add')) setTimeout(mountsChanged, 0); });
+	// A roof mount (an array's, or the install type) opens Structural analysis if it is still folded
+	function openStructural() {
+		if (!sheetMounts().includes('roof') || hiddenList().includes('structural')) return;
+		const block = form.querySelector('.pl-block[data-cat="structural"][hidden]');
+		if (!block) return;
+		block.hidden = false;
+		const btn = form.querySelector('[data-show-cat="structural"]');
+		if (btn) btn.remove();
+		const more = form.querySelector('.pl-more');
+		if (more && !more.querySelector('[data-show-cat]')) more.remove();
 	}
 	filterAll();
 
@@ -566,6 +597,23 @@
 			if (stale) stale.hidden = !res.production.stale;
 			const pill = document.getElementById('prod-stale-pill');
 			if (pill) pill.hidden = !res.production.stale;
+		}
+		// Each typed array's Panel, shown when the sheet has more than one kind of panel
+		const arraysBox = form.querySelector('.eq-arrays');
+		if (arraysBox && res.panel_kinds) {
+			arraysBox.classList.toggle('has-panels', res.panel_kinds.length > 1);
+			const want = [{ key: '', name: 'Panel' }].concat(res.panel_kinds);
+			arraysBox.querySelectorAll('select.array-module').forEach((sel) => {
+				if ([...sel.options].map((o) => o.value).join('|') === want.map((k) => k.key).join('|')) return;
+				const cur = sel.value;
+				sel.replaceChildren(...want.map((k) => {
+					const o = document.createElement('option');
+					o.value = k.key;
+					o.textContent = k.name;
+					o.selected = k.key === cur;
+					return o;
+				}));
+			});
 		}
 		const count = document.getElementById('arrays-count');
 		if (count) count.textContent = st.arrays_panels + ' panels on arrays, ' + res.v.panels + ' modules';

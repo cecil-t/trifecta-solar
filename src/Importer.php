@@ -91,7 +91,7 @@ final class Importer
 			'salesperson_id' => $p['salesperson_email'] ? Db::value('SELECT id FROM users WHERE email = ?', [$p['salesperson_email']]) : null,
 			'customer_type' => $p['customer_type'],
 			'is_agricultural' => $p['is_agricultural'] ? 1 : 0,
-			'install_type' => $installType,
+			'install_type' => Projects::installValue(explode(',', (string) $installType)),
 			'racking' => $eq['racking'],
 			'has_pv' => $p['has_pv'] ? 1 : 0,
 			'has_batteries' => $p['has_batteries'] ? 1 : 0,

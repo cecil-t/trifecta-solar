@@ -10,7 +10,39 @@ final class Projects
 		'residential' => 'Residential', 'commercial' => 'Commercial',
 		'nonprofit' => 'Non-Profit', 'government' => 'Government',
 	];
-	public const INSTALL_TYPES = ['roof' => 'Rooftop', 'ground' => 'Fixed ground mount', 'tracker' => 'Dual-axis tracker'];
+	/**
+	 * One per mount family member (the keys match Presales::MOUNTS). A job can have more than one: the
+	 * install_type columns hold a comma list in this order ("roof,tracker"); see installTypes().
+	 */
+	public const INSTALL_TYPES = ['roof' => 'Rooftop', 'ground' => 'Fixed ground mount', 'carport' => 'Carport', 'tracker' => 'Dual-axis tracker'];
+	/** Mounts off a roof: fixed ground, carport and dual-axis tracker are all ground mounts. */
+	public const GROUND_FAMILY = ['ground', 'carport', 'tracker'];
+
+	/** @return list<string> the install types in an install_type value, in INSTALL_TYPES order */
+	public static function installTypes(?string $value): array
+	{
+		$have = array_map('trim', explode(',', (string) $value));
+		return array_values(array_filter(array_keys(self::INSTALL_TYPES), static fn ($k) => in_array($k, $have, true)));
+	}
+
+	/** The install_type value for a set of types or array mounts (null when none), e.g. "roof,tracker". */
+	public static function installValue(array $types): ?string
+	{
+		$types = array_map(static fn ($t) => $t === 'pole' ? 'tracker' : (string) $t, $types);
+		return implode(',', self::installTypes(implode(',', $types))) ?: null;
+	}
+
+	/** "Rooftop + Dual-axis tracker", or $none when the value names no type. */
+	public static function installLabel(?string $value, string $none = ''): string
+	{
+		$types = self::installTypes($value);
+		return $types ? implode(' + ', array_map(static fn ($k) => self::INSTALL_TYPES[$k], $types)) : $none;
+	}
+
+	public static function hasRoof(?string $value): bool
+	{
+		return in_array('roof', self::installTypes($value), true);
+	}
 	public const INVERTER_INTERNET = [
 		'none' => 'No internet', 'ethernet' => 'Customer provided Ethernet', 'wifi' => 'Customer provided Wi-Fi',
 		'cell' => 'Cell card in inverter', 'hotspot' => 'Mobile hotspot',

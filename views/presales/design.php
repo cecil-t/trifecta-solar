@@ -34,6 +34,19 @@ $steep = (float) $d['steep_deg'];
 $layoutData = App\Layout::decode($d['layout_json']);
 $layoutMaster = App\Layout::panels($layoutData) > 0;   // the site layout sets arrays and module counts
 $arrayStats = App\Layout::arrayStats($layoutData, $arrays, $lines);   // panel area (permits) and perimeter (critter guard)
+// Kinds of panel on the sheet, for each array's Panel (shown when there is more than one)
+$panelKinds = [];
+foreach (App\Layout::modules($lines) as $pk) {
+	if ($pk['qty'] > 0) {   // a line at 0 isn't on the system
+		$panelKinds[$pk['key']] = $pk['name'];
+	}
+}
+$layoutMods = [];
+foreach ($layoutData['arrays'] ?? [] as $la) {
+	$layoutMods[(string) ($la['key'] ?? '')] = (string) ($la['mod'] ?? '');
+}
+$panelOf = static fn (array $a): string => (string) ($a['module_key'] ?? '') ?: ($layoutMods[(string) ($a['layout_key'] ?? '')] ?? '');
+$mixedPanels = count($panelKinds) > 1;
 $classLabel = Presales::CLASS_LABELS[$depositClass];
 
 // Lines by category; the common categories always show a row, the rest open from a button
@@ -113,8 +126,12 @@ $foldTrench = !$hasTrench;
 $foldExtras = !array_filter($extras, static fn ($x) => trim((string) ($x['name'] ?? '')) !== '' || (float) ($x['price'] ?? 0) != 0);
 $foldContingency = !$calc['contingency_overridden'] && $d['contingency_override'] === null && !array_filter(array_map('intval', json_decode((string) ($d['contingency_manual'] ?? ''), true) ?: []));
 $always = ['modules', 'inverters', 'mlpe', 'racking', 'bos', 'equipment', 'permits', 'interconnection'];
-// Rooftop jobs need a structural analysis, so it shows unless the job is ground or tracker only
-if (!in_array($d['install_type'], ['ground', 'tracker'], true)) { $always[] = 'structural'; }
+// Rooftop jobs need a structural analysis, so it shows when any array is on a roof (with no arrays yet,
+// unless the install type is ground mounts only)
+$sheetMounts = $arrays ? array_values(array_unique(array_column($arrays, 'mount'))) : Projects::installTypes($d['install_type']);
+// What a save will store: the arrays' mounts, else the type picked
+$sheetInstall = $arrays ? Projects::installValue(array_column($arrays, 'mount')) : $d['install_type'];
+if (!$sheetMounts || in_array('roof', $sheetMounts, true)) { $always[] = 'structural'; }
 // Categories removed from this sheet with the x stay folded until added back
 $hiddenCats = array_values(array_filter((array) json_decode((string) ($d['hidden_cats'] ?? '[]'), true), 'is_string'));
 // One-line summaries for the folded section headers
@@ -276,21 +293,32 @@ $prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 		<section class="card band" id="sec-setup">
 			<div class="card-head card-head-plain band-head">
 				<h2><?= $foldBtn('sec-setup', 'Setup', false) ?>Setup</h2>
-				<span class="small"><?= e(implode(' · ', array_filter([Projects::INSTALL_TYPES[$d['install_type']] ?? 'Install type not set', $d['warranty_name'] ?: 'No warranty program', $d['tax_exempt'] ? 'Tax exempt' : null]))) ?> &middot; markup <strong data-v="markup_pct"><?= e(Presales::pct((float) $d['markup'])) ?></strong></span>
+				<span class="small"><?= e(implode(' · ', array_filter([Projects::installLabel($sheetInstall, 'Install type not set'), $d['warranty_name'] ?: 'No warranty program', $d['tax_exempt'] ? 'Tax exempt' : null]))) ?> &middot; markup <strong data-v="markup_pct"><?= e(Presales::pct((float) $d['markup'])) ?></strong></span>
 			</div>
 			<div class="grid-form">
 				<label class="span-2">Build sheet name
 					<input type="text" name="name" value="<?= e($d['name']) ?>" maxlength="80">
 				</label>
-				<label>Install type
-					<select name="install_type" id="install-type">
-						<option value="">Choose</option>
-						<?php foreach (Projects::INSTALL_TYPES as $k => $label): ?>
-							<option value="<?= $k ?>" <?= $sel($d['install_type'], $k) ?>><?= e($label) ?></option>
-						<?php endforeach; ?>
-					</select>
-					<small class="hint">Limits racking and foundations to ones that fit.</small>
-				</label>
+				<?php if ($arrays): ?>
+					<div class="checkfield">
+						<span class="field-label">Install type</span>
+						<span id="install-derived" class="install-derived" data-mounts="<?= e(implode(',', $sheetMounts)) ?>" data-labels="<?= e(json_encode(Projects::INSTALL_TYPES)) ?>"><?= e(Projects::installLabel($sheetInstall, 'Not set')) ?></span>
+						<small class="hint">Set by the arrays' mounts. Racking and foundations offered are the ones that fit them.</small>
+					</div>
+				<?php else: ?>
+					<label>Install type
+						<select name="install_type" id="install-type">
+							<option value="">Choose</option>
+							<?php foreach (Projects::INSTALL_TYPES as $k => $label): ?>
+								<option value="<?= $k ?>" <?= $sel($d['install_type'], $k) ?>><?= e($label) ?></option>
+							<?php endforeach; ?>
+							<?php if (count(Projects::installTypes($d['install_type'])) > 1): // a hybrid whose arrays were removed keeps its type ?>
+								<option value="<?= e((string) $d['install_type']) ?>" selected><?= e(Projects::installLabel($d['install_type'])) ?></option>
+							<?php endif; ?>
+						</select>
+						<small class="hint">Limits racking and foundations to ones that fit. Once arrays are entered, their mounts set it.</small>
+					</label>
+				<?php endif; ?>
 				<label>Internet
 					<select name="inverter_internet">
 						<option value="">Choose</option>
@@ -422,8 +450,8 @@ $prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 									<input type="text" name="lines[<?= e($cat) ?>][<?= $k ?>][qty]" value="<?= e($l && $l['qty'] !== null ? $pf((float) $l['qty'], 2) : '') ?>" inputmode="<?= App\Designs::fractionsOk($cat) ? 'decimal' : 'numeric' ?>" aria-label="Quantity" class="pl-qty-input" <?= $rule === 'manual' ? '' : 'hidden' ?><?= $layoutMaster && $cat === 'modules' ? ' readonly title="Set by the site layout"' : '' ?>>
 									<?php $qOver = $c && !empty($c['qty_overridden']); ?>
 									<span class="pl-qty-auto muted<?= $qOver ? ' is-overridden' : '' ?>" <?= $rule === 'manual' ? 'hidden' : '' ?> title="<?= $qOver ? 'Automatic: ' . e(Presales::field((float) $c['qty_auto'], 2)) : 'Automatic quantity' ?>"><span data-l="qty"><?= $c ? e(Presales::field($c['qty_resolved'], 2)) : '' ?></span> <span data-l="qty_tag"><?= $rule === 'dc_watts' ? 'W' : ($qOver ? 'set' : 'auto') ?></span><?php if ($rule !== 'dc_watts'): ?><button type="button" class="pl-pencil pl-qty-pencil" title="Change this quantity" aria-label="Change quantity" <?= $l && !$isCustom ? '' : 'hidden' ?>><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M11.3 1.7a1.5 1.5 0 0 1 2.1 0l.9.9a1.5 1.5 0 0 1 0 2.1L5.6 13.4 2 14l.6-3.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button><?php endif; ?></span>
+									<small class="pl-ovr-why" data-l="qty_why"><?= $qOver ? e((string) $c['qty_reason']) : e((string) ($c['qty_scope'] ?? '')) ?></small>
 									<?php if ($rule !== 'dc_watts'): ?>
-										<small class="pl-ovr-why" data-l="qty_why"><?= $qOver ? e((string) $c['qty_reason']) : '' ?></small>
 										<div class="pl-ovr-pop pl-qty-pop" hidden>
 											<label>Quantity <input type="text" name="lines[<?= e($cat) ?>][<?= $k ?>][qty_override]" value="<?= e($l && ($l['qty_override'] ?? null) !== null ? $pf((float) $l['qty_override'], 2) : '') ?>" inputmode="numeric" class="pl-ovr-price"></label>
 											<label>Reason <input type="text" name="lines[<?= e($cat) ?>][<?= $k ?>][qty_reason]" value="<?= e((string) ($l['qty_reason'] ?? '')) ?>" maxlength="200" class="pl-ovr-reason" placeholder="Required, e.g. tracker panels don't need it"></label>
@@ -490,16 +518,17 @@ $prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 				<p class="hint mb-xs">These come from the <a href="<?= $base ?>/layout" data-save-then="layout">site layout</a>, which also sets the module counts. Change them there, including roof material and shading. Area is the panels' own surface (true size on a slope). Perimeter is a tape measure around each array, rounded up.</p>
 				<div class="table-wrap">
 					<table class="table table-tight arrays-ro">
-						<thead><tr><th>Array</th><th>Mount</th><th>Roof material</th><th class="num">Azimuth</th><th class="num">Tilt</th><th class="num">Panels</th><th class="num">Shade %</th><th class="num">Area</th><th class="num">Perimeter</th><th>Orientation</th></tr></thead>
+						<thead><tr><th>Array</th><?= $mixedPanels ? '<th>Panel</th>' : '' ?><th>Mount</th><th>Roof material</th><th class="num">Azimuth</th><th class="num">Tilt</th><th class="num">Panels</th><th class="num">Shade %</th><th class="num">Area</th><th class="num">Perimeter</th><th>Orientation</th></tr></thead>
 						<tbody>
 							<?php foreach (array_values($arrays) as $ai => $a): $tilt = $a['tilt'] !== null ? (float) $a['tilt'] : null; $az = $a['azimuth'] !== null ? (int) $a['azimuth'] : null; $st = $arrayStats['rows'][$ai]; ?>
 								<?php $rowCls = trim(($tilt !== null && $tilt > $steep ? 'is-steep' : '') . ($a['shading_note'] ? ' has-note' : '')); ?>
 								<tr<?= $rowCls !== '' ? ' class="' . $rowCls . '"' : '' ?>>
-									<td><?= e($a['name']) ?><?= empty($a['layout_key']) ? ' <span class="chip">Typed</span>' : '' ?></td>
+									<td class="array-name"><?= e($a['name']) ?><?= empty($a['layout_key']) ? ' <span class="chip">Typed</span>' : '' ?></td>
+									<?php if ($mixedPanels): ?><td class="small array-panel"><?= e($panelKinds[$panelOf($a)] ?? 'Not set') ?></td><?php endif; ?>
 									<td><?= e(Presales::MOUNTS[$a['mount']] ?? $a['mount']) ?></td>
 									<td><?= e($a['material'] ? (Projects::ROOF_MATERIALS[$a['material']] ?? $a['material']) : '') ?></td>
 									<td class="num"><?= $az !== null ? $az . '°' : '' ?></td>
-									<td class="num"><?= $tilt !== null ? e($deg($tilt)) . '°' : '' ?></td>
+									<td class="num array-tilt"><?= $tilt !== null ? e($deg($tilt)) . '°' : '' ?></td>
 									<td class="num"><?= (int) $a['panels'] ?></td>
 									<td class="num"><?php if (($a['tree_shading_pct'] ?? null) !== null || $a['shading_pct'] !== null): $tr = $a['tree_shading_pct'] ?? null; $parts = App\Production::shadeParts($tr, $a['shading_pct']); ?><span title="<?= e(App\Production::shadeLayers($tr, $a['shading_pct'])) ?>"><?= e($deg(App\Production::shadeTotal($tr, $a['shading_pct']))) ?></span><?= $parts !== '' ? '<div class="small muted nowrap">' . e($parts) . '</div>' : ($tr !== null ? '<div class="small muted nowrap">trees</div>' : '') ?><?php endif; ?></td>
 									<td class="num"><?= $st['area'] !== null ? e(App\Layout::sqft($st['area'])) : '' ?></td>
@@ -507,7 +536,7 @@ $prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 									<td><span class="array-pitch"><?= $orient($az, $tilt, (string) $a['mount']) ?></span></td>
 								</tr>
 								<?php if ($a['shading_note']): ?>
-									<tr class="array-note"><td colspan="10"><strong>Shading note:</strong> <?= e($a['shading_note']) ?></td></tr>
+									<tr class="array-note"><td colspan="<?= $mixedPanels ? 11 : 10 ?>"><strong>Shading note:</strong> <?= e($a['shading_note']) ?></td></tr>
 								<?php endif; ?>
 							<?php endforeach; ?>
 						</tbody>
@@ -519,9 +548,9 @@ $prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 			<?php if ($nDrawn && $nDrawn < count($arrays)): ?>
 				<p class="hint text-red mb-xs">Both drawn and typed arrays count toward the panels. Remove any typed array the drawing replaces.</p>
 			<?php endif; ?>
-			<div class="eq eq-arrays" data-rows>
+			<div class="eq eq-arrays<?= $mixedPanels ? ' has-panels' : '' ?>" data-rows>
 				<div class="eq-head"><span>Array / face</span><span>Mount</span><span>Roof material</span><span>Azimuth</span><span>Tilt</span><span>Panels</span><span>Shade %</span><span>Orientation</span><span></span></div>
-				<?php foreach ($arrays ?: [['mount' => $d['install_type'] === 'ground' ? 'ground' : ($d['install_type'] === 'tracker' ? 'tracker' : 'roof')]] as $i => $a): $tilt = isset($a['tilt']) && $a['tilt'] !== null ? (float) $a['tilt'] : null; $az = isset($a['azimuth']) && $a['azimuth'] !== null && $a['azimuth'] !== '' ? (int) $a['azimuth'] : null; $drawn = !empty($a['layout_key']); $ro = $drawn ? 'readonly title="From the site layout; change it there"' : ''; ?>
+				<?php foreach ($arrays ?: [['mount' => Projects::installTypes($d['install_type'])[0] ?? 'roof']] as $i => $a): $tilt = isset($a['tilt']) && $a['tilt'] !== null ? (float) $a['tilt'] : null; $az = isset($a['azimuth']) && $a['azimuth'] !== null && $a['azimuth'] !== '' ? (int) $a['azimuth'] : null; $drawn = !empty($a['layout_key']); $ro = $drawn ? 'readonly title="From the site layout; change it there"' : ''; ?>
 					<div class="eq-row array-row<?= $tilt !== null && $tilt > $steep ? ' is-steep' : '' ?><?= $drawn ? ' is-drawn' : '' ?>" data-mount="<?= e($a['mount'] ?? 'roof') ?>">
 						<?php if ($drawn): ?>
 							<input type="hidden" name="arrays[<?= $i ?>][layout_key]" value="<?= e($a['layout_key']) ?>" data-drawn-only>
@@ -548,6 +577,12 @@ $prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 							<a href="<?= $base ?>/layout" class="chip chip-blue array-drawn" title="Drawn on the site layout: change or remove it there" data-drawn-only>Drawn</a>
 						<?php endif; ?>
 						<button type="button" class="btn btn-ghost btn-small row-del" title="Remove" <?= $drawn ? 'hidden data-typed-only' : '' ?>>&times;</button>
+						<select <?= $drawn ? 'data-name="arrays[' . $i . '][module_key]" disabled title="From the site layout; change it there"' : 'name="arrays[' . $i . '][module_key]"' ?> aria-label="Panel on this array" class="array-module">
+							<option value="">Panel</option>
+							<?php foreach ($panelKinds as $pk => $pn): ?>
+								<option value="<?= e($pk) ?>" <?= $sel($panelOf($a), $pk) ?>><?= e($pn) ?></option>
+							<?php endforeach; ?>
+						</select>
 						<input type="text" name="arrays[<?= $i ?>][shading_note]" value="<?= e($a['shading_note'] ?? '') ?>" maxlength="200" placeholder="Shading note: how it was judged (trees, chimney, Solar API, site visit)" aria-label="Shading note" class="array-shade-note">
 					</div>
 				<?php endforeach; ?>

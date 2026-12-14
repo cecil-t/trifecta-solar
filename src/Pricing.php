@@ -31,6 +31,7 @@ namespace App;
 final class Pricing
 {
 	public const EQUIPMENT_CATS = ['modules', 'inverters', 'mlpe', 'batteries', 'racking'];
+	private const MOUNT_SHORT = ['roof' => 'Roof', 'ground' => 'Fixed ground', 'carport' => 'Carport', 'tracker' => 'Tracker'];
 
 	public static function ceilTo(float $v, float $step): float
 	{
@@ -39,6 +40,42 @@ final class Pricing
 		}
 		// tolerate float noise just above a round number (24700.0000001 stays 24700)
 		return ceil(round($v / $step, 6)) * $step;
+	}
+
+	/**
+	 * [mount => [panels, DC watts]] from the arrays, or [] with none. An array's watts come from its
+	 * panel (module_key, or the site layout's for a drawn array not saved since), else the sheet average.
+	 *
+	 * @return array<string, array{0:int, 1:float}>
+	 */
+	public static function panelsByMount(array $d, array $lines, array $arrays, int $panels, float $dcWatts): array
+	{
+		if (!$arrays) {
+			return [];
+		}
+		$watts = [];
+		foreach ($lines as $l) {
+			if ($l['category'] === 'modules' && (float) ($l['watts'] ?? 0) > 0) {
+				$watts[Layout::moduleKey($l)] = (float) $l['watts'];
+			}
+		}
+		$layoutMods = [];
+		foreach ((json_decode((string) ($d['layout_json'] ?? ''), true)['arrays'] ?? []) as $la) {
+			if (is_array($la) && isset($la['key'])) {
+				$layoutMods[(string) $la['key']] = (string) ($la['mod'] ?? '');
+			}
+		}
+		$avg = $panels > 0 ? $dcWatts / $panels : 0.0;
+		$out = [];
+		foreach ($arrays as $a) {
+			$mount = (string) ($a['mount'] ?? 'roof') === 'pole' ? 'tracker' : (string) ($a['mount'] ?? 'roof');
+			$n = max(0, (int) ($a['panels'] ?? 0));
+			$key = (string) ($a['module_key'] ?? '') ?: ($layoutMods[(string) ($a['layout_key'] ?? '')] ?? '');
+			$w = count($watts) === 1 ? reset($watts) : ($watts[$key] ?? $avg);
+			$out[$mount][0] = ($out[$mount][0] ?? 0) + $n;
+			$out[$mount][1] = ($out[$mount][1] ?? 0.0) + $n * $w;
+		}
+		return $out;
 	}
 
 	/**
@@ -64,6 +101,10 @@ final class Pricing
 			}
 		}
 
+		// Panels and DC watts on each mount, for the automatic quantity of an item that fits only some
+		// mounts (catalog "Fits"): roof rapid shutdown on a tracker plus roof job counts the roof panels
+		$onMount = self::panelsByMount($d, $lines, $arrays, $panels, $dcWatts);
+
 		$out = [];
 		$extras = [];
 		$acKw = 0.0;
@@ -84,10 +125,22 @@ final class Pricing
 				continue;
 			}
 			$rule = $l['qty_rule'] ?? 'manual';
+			$fits = $rule !== 'manual' ? Projects::installTypes($l['mounts'] ?? null) : [];
+			$scope = null;   // the mounts counted, when the item fits only some of the sheet's arrays
+			[$linePanels, $lineWatts] = [$panels, $dcWatts];
+			if ($fits && $onMount && array_diff(array_keys($onMount), $fits)) {
+				$linePanels = 0;
+				$lineWatts = 0.0;
+				foreach (array_intersect_key($onMount, array_flip($fits)) as [$n, $w]) {
+					$linePanels += $n;
+					$lineWatts += $w;
+				}
+				$scope = array_values(array_intersect($fits, array_keys($onMount)));
+			}
 			$qtyAuto = match ($rule) {
-				'dc_watts'     => $dcWatts,
-				'modules'      => (float) $panels,
-				'module_pairs' => (float) (int) ceil($panels / 2),
+				'dc_watts'     => $lineWatts,
+				'modules'      => (float) $linePanels,
+				'module_pairs' => (float) (int) ceil($linePanels / 2),
 				default        => null,
 			};
 			// A worked-out quantity can be typed over, with a reason (e.g. rapid shutdown on the roof
@@ -140,6 +193,8 @@ final class Pricing
 			}
 			$out[$i] = $l + [
 				'qty_resolved' => $qty, 'qty_auto' => $qtyAuto, 'qty_overridden' => $qtyOverridden,
+				// Short, for the note under the quantity: "Roof only", "Tracker only"
+				'qty_scope' => $scope === null ? null : ($scope ? implode(' + ', array_map(static fn ($m) => self::MOUNT_SHORT[$m] ?? $m, $scope)) . ' only' : 'Fits no array'),
 				'qty_override_pending' => $qtyAuto !== null && !$qtyOverridden && $qo !== null && $qo !== '',
 				'unit_total' => $unit, 'subtotal' => $subtotal, 'min_applied' => $minApplied,
 				'overridden' => $lineOverridden, 'catalog_unit' => $catalogUnit + $addOns,
@@ -164,7 +219,8 @@ final class Pricing
 		$baseCost = $equipCost + $warrantyCost + $warrantyAdder + $labor + $overnight + $perDiem + $siteVisit;
 
 		// Contingency
-		$installType = (string) ($d['install_type'] ?? '');
+		// The arrays' mounts are the install type once there are arrays (a saved value may be older)
+		$installTypes = $arrays ? [] : Projects::installTypes($d['install_type'] ?? null);
 		$steep = (float) ($d['steep_deg'] ?? 30);
 		$mounts = array_column($arrays, 'mount');
 		$steepArrays = [];
@@ -174,8 +230,9 @@ final class Pricing
 			}
 		}
 		$manual = array_map('intval', is_array($d['contingency_manual'] ?? null) ? $d['contingency_manual'] : (json_decode((string) ($d['contingency_manual'] ?? ''), true) ?: []));
-		$groundMount = in_array($installType, ['ground', 'tracker'], true) || array_intersect($mounts, ['ground', 'pole', 'tracker']);
-		$poleTracker = $installType === 'tracker' || array_intersect($mounts, ['pole', 'tracker']);
+		// Carports, trackers and fixed ground mounts are all ground mounts
+		$groundMount = (bool) array_intersect([...$installTypes, ...$mounts], Projects::GROUND_FAMILY);
+		$poleTracker = in_array('tracker', [...$installTypes, ...$mounts], true);
 		$ruleRows = [];
 		$rulePct = 0.0;
 		foreach ($rules as $r) {
@@ -185,10 +242,10 @@ final class Pricing
 					$why = 'Always on';
 					break;
 				case 'ground_work':
-					$why = $hasSitework ? 'Trenching, boring or foundation lines' : ($groundMount ? 'Ground, pole or tracker mount' : null);
+					$why = $hasSitework ? 'Trenching, boring or foundation lines' : ($groundMount ? 'Ground mount (fixed, carport or tracker)' : null);
 					break;
 				case 'pole_tracker':
-					$why = $poleTracker ? 'Pole or tracker mount' : null;
+					$why = $poleTracker ? 'Dual-axis tracker' : null;
 					break;
 				case 'difficult_access':
 					// Only a steep roof turns this on. Equipment rental (telehandler, lift, excavator) is

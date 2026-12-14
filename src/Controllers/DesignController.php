@@ -6,7 +6,9 @@ namespace App\Controllers;
 use App\Activity;
 use App\Db;
 use App\Designs;
+use App\Layout;
 use App\Presales;
+use App\Projects;
 use App\Production;
 use App\Savings;
 use App\SoldProject;
@@ -121,6 +123,9 @@ final class DesignController
 			$newPay = array_map(static fn ($m) => $m['label'] . ' ' . $m['pct'] . '%', Designs::milestones($f['payment_milestones']));
 			if ($oldPay !== $newPay || (string) $d['payment_template_name'] !== (string) $f['payment_template_name']) {
 				$changes[] = 'payment schedule ' . ($f['payment_template_name'] ? '"' . $f['payment_template_name'] . '" ' : '') . '(' . implode(', ', $newPay) . ')';
+			}
+			if ((string) $d['install_type'] !== (string) $f['install_type']) {
+				$changes[] = 'install type ' . Projects::installLabel($d['install_type'], 'not set') . ' to ' . Projects::installLabel($f['install_type'], 'not set');
 			}
 			if ((int) $d['guarantee_on'] !== (int) $f['guarantee_on']) {
 				$changes[] = 'production guarantee ' . ($f['guarantee_on'] ? 'turned on' : 'turned off');
@@ -243,7 +248,8 @@ final class DesignController
 		$prod = Production::inputs($o, $lines, $arrays, $calc, $d);
 		echo json_encode(self::payload($calc, $flags, $lines, $depositOptions, $merged) + ['production' => [
 			'missing' => $prod['missing'], 'stale' => !empty($d['production_json']) && $prod['key'] !== $d['production_key'],
-		]]);
+		], 'panel_kinds' => array_values(array_map(static fn ($k) => ['key' => $k['key'], 'name' => $k['name']],
+			array_filter(Layout::modules($lines), static fn ($k) => $k['qty'] > 0)))]);
 	}
 
 	/** Values the editor shows, keyed for public/assets/js/presales.js. */
@@ -265,7 +271,7 @@ final class DesignController
 				'qty_overridden' => $c ? $c['qty_overridden'] : false,
 				'qty_auto' => $c && $c['qty_auto'] !== null ? Presales::field($c['qty_auto'], 2) : '',
 				'qty_pending' => $c ? $c['qty_override_pending'] : false,
-				'qty_why' => $c && $c['qty_overridden'] ? (string) $c['qty_reason'] : '',
+				'qty_why' => $c && $c['qty_overridden'] ? (string) $c['qty_reason'] : (string) ($c['qty_scope'] ?? ''),
 				'unit' => $c ? Presales::price($c['unit_total'], $c['qty_rule']) : '',
 				'subtotal' => $c ? $m($c['subtotal']) : '',
 				'tax' => $c && $c['tax'] > 0 ? $m($c['tax']) : '',

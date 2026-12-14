@@ -186,7 +186,7 @@ $onHold = Presales::onHold($o);
 				<?php if ($k['price_per_watt'] !== null): ?> &middot; <?= e(Presales::perWatt($k['price_per_watt'])) ?>/W<?php endif; ?>
 				<?php if ($k['gross_margin_pct'] !== null): ?> &middot; <?= e(Presales::pct($k['gross_margin_pct'])) ?> margin<?php endif; ?>
 			</span>
-			<?php if ($d['install_type']): ?><span class="design-card-meta"><?= e(Projects::INSTALL_TYPES[$d['install_type']] ?? '') ?><?= $k['storage_kwh'] > 0 ? ' &middot; ' . e(number_format($k['storage_kwh'], 1)) . ' kWh storage' : '' ?></span><?php endif; ?>
+			<?php if ($d['install_type']): ?><span class="design-card-meta"><?= e(Projects::installLabel($d['install_type'])) ?><?= $k['storage_kwh'] > 0 ? ' &middot; ' . e(number_format($k['storage_kwh'], 1)) . ' kWh storage' : '' ?></span><?php endif; ?>
 			<?php if ($sold && $o['project_id']): ?>
 			<?php elseif ($c['flags']['changed'] || $c['flags']['retired']): ?>
 				<span class="chip chip-red">Catalog prices changed since built</span>
