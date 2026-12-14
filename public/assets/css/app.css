@@ -419,6 +419,10 @@ tr.clickable { cursor: pointer; }
 .seg a:hover { text-decoration: none; }
 .comment-form { display: flex; gap: .5rem; align-items: flex-end; margin: .75rem 0 .5rem; }
 .comment-form textarea { flex: 1; }
+.update-clock { margin: 0 0 .6rem; color: var(--muted); }
+.update-clock strong { color: var(--text); font-weight: 600; }
+.update-clock.is-due, .update-clock.is-due strong { color: var(--red); }
+.comment-form .comment-notified { flex-direction: row; align-items: center; gap: .35rem; white-space: nowrap; margin-bottom: .35rem; font-weight: 500; }
 .comment-edit { margin-top: .3rem; font-size: .82rem; }
 .comment-edit summary { cursor: pointer; color: var(--muted); }
 .comment-edit form { margin-top: .4rem; }

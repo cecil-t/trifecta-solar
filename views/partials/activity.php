@@ -22,6 +22,7 @@ $showProject ??= false;
 					<strong><?= e($a['user_name'] ?? 'System') ?></strong>
 					<time datetime="<?= e($a['created_at']) ?>" title="<?= e(fmt_dt($a['created_at'])) ?>"><?= e(time_ago($a['created_at'])) ?></time>
 					<?php if ($a['edited_at']): ?><span class="muted">(edited <?= e(fmt_dt($a['edited_at'])) ?>)</span><?php endif; ?>
+					<?php if (!empty($a['customer_notified'])): ?><span class="chip chip-green">Customer notified</span><?php endif; ?>
 					<?php if ($showProject): ?><a href="/projects/<?= (int) $a['entity_id'] ?>#log-<?= (int) $a['id'] ?>" class="activity-project"><?= e($a['project_number'] . ' ' . $a['project_name']) ?></a><?php endif; ?>
 				</div>
 				<?php if ($a['kind'] === 'change' && (mb_strlen((string) $a['old_value']) + mb_strlen((string) $a['new_value']) > 200 || str_contains((string) $a['old_value'] . $a['new_value'], "\n"))): ?>

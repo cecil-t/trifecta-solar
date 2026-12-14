@@ -33,6 +33,9 @@ final class CustomerNotices
 
 	public const OUTCOMES = ['notified' => 'Customer notified', 'not_notified' => 'Not notified'];
 
+	/** Days without a customer notification before an active project flags "No customer update". */
+	public const STALE_DAYS = 30;
+
 	private static ?array $rules = null;
 
 	/** @return array<int, array{notify_on:string, notify_text:?string}> template id => rule */
@@ -156,15 +159,17 @@ final class CustomerNotices
 	public static function syncAll(): void
 	{
 		self::baselinePending();
-		if (!self::rules()) {
-			return;
-		}
-		$ids = array_map('intval', array_column(Db::all("SELECT id FROM projects WHERE COALESCE(hold_state, '') <> 'cancelled'"), 'id'));
+		$hasRules = (bool) self::rules();
+		$projects = Db::all("SELECT * FROM projects WHERE COALESCE(hold_state, '') <> 'cancelled'");
+		$ids = array_map('intval', array_column($projects, 'id'));
 		$tasks = Tasks::forProjects($ids);
 		$notices = self::byProject($ids);
-		self::inTransaction(static function () use ($ids, $tasks, $notices) {
-			foreach ($ids as $id) {
-				self::apply($id, self::due($tasks[$id] ?? []), $notices[$id] ?? []);
+		$comments = self::lastNotifiedComments($ids);
+		self::inTransaction(static function () use ($projects, $tasks, $notices, $comments, $hasRules) {
+			foreach ($projects as $p) {
+				$id = (int) $p['id'];
+				$rows = $tasks[$id] ?? [];
+				self::apply($id, ($hasRules ? self::due($rows) : []) + self::staleDue($p, $rows, $notices[$id] ?? [], $comments[$id] ?? null), $notices[$id] ?? []);
 			}
 		});
 	}
@@ -173,13 +178,82 @@ final class CustomerNotices
 	public static function sync(int $projectId): array
 	{
 		self::baselinePending();
-		$cancelled = (string) Db::value('SELECT hold_state FROM projects WHERE id = ?', [$projectId]) === 'cancelled';
-		if (self::rules() && !$cancelled) {
+		$p = Db::one('SELECT * FROM projects WHERE id = ?', [$projectId]);
+		if ($p && $p['hold_state'] !== 'cancelled') {
 			$rows = Tasks::forProjects([$projectId])[$projectId] ?? [];
 			$existing = self::byProject([$projectId])[$projectId] ?? [];
-			self::inTransaction(static fn () => self::apply($projectId, self::due($rows), $existing));
+			$due = (self::rules() ? self::due($rows) : [])
+				+ self::staleDue($p, $rows, $existing, self::lastNotifiedComments([$projectId])[$projectId] ?? null);
+			self::inTransaction(static fn () => self::apply($projectId, $due, $existing));
 		}
 		return self::pending($projectId);
+	}
+
+	/**
+	 * The "No customer update" line, keyed 'stale', when an active project (Pre-Install,
+	 * Installation or Closeout, not On hold) has gone STALE_DAYS without a notification. The clock
+	 * runs from the latest of: the project's creation, a comment marked Customer notified, the card
+	 * cleared either way, and the hidden baseline row that started every clock (migration 060).
+	 * @return array<string, array> empty, or ['stale' => line]
+	 */
+	private static function staleDue(array $project, array $taskRows, array $notices, ?string $lastComment): array
+	{
+		$c = self::clockFor($project, $taskRows, $notices, $lastComment);
+		if ($c['paused'] !== null || date('Y-m-d') < $c['due']) {
+			return [];
+		}
+		return ['stale' => [
+			'task_id' => null, 'template_id' => null, 'notify_on' => 'stale', 'event_date' => $c['last'],
+			'body' => 'No customer update in ' . self::STALE_DAYS . ' days', 'owner_id' => null,
+		]];
+	}
+
+	/**
+	 * One project's customer update clock, for its page: the last notification date, the date the
+	 * next is due, and why the clock is paused (null while it runs).
+	 * @return array{last:string, due:string, paused:?string}|null null for a cancelled project
+	 */
+	public static function clock(int $projectId): ?array
+	{
+		$p = Db::one('SELECT * FROM projects WHERE id = ?', [$projectId]);
+		if (!$p || $p['hold_state'] === 'cancelled') {
+			return null;
+		}
+		return self::clockFor($p, Tasks::forProjects([$projectId])[$projectId] ?? [], self::byProject([$projectId])[$projectId] ?? [],
+			self::lastNotifiedComments([$projectId])[$projectId] ?? null);
+	}
+
+	/** @return array{last:string, due:string, paused:?string} */
+	private static function clockFor(array $project, array $taskRows, array $notices, ?string $lastComment): array
+	{
+		$times = [(string) $project['created_at'], (string) $lastComment];
+		foreach ($notices as $n) {
+			if ($n['cleared_at'] !== null && ($n['outcome'] !== 'baseline' || $n['notify_on'] === 'stale')) {
+				$times[] = (string) $n['cleared_at'];
+			}
+		}
+		$last = date('Y-m-d', strtotime(max($times)));
+		$phase = Tasks::status($project, $taskRows)['phase'];
+		return [
+			'last' => $last,
+			'due' => date('Y-m-d', strtotime($last . ' +' . self::STALE_DAYS . ' days')),
+			'paused' => $project['hold_state'] === 'on_hold' ? 'on hold' : (in_array($phase, ['pre_install', 'installation', 'closeout'], true) ? null : 'completed'),
+		];
+	}
+
+	/** @return array<int, string> project id => when its latest comment marked Customer notified was written */
+	private static function lastNotifiedComments(array $ids): array
+	{
+		if (!$ids) {
+			return [];
+		}
+		$out = [];
+		foreach (Db::all("SELECT entity_id, MAX(created_at) AS at FROM activity_log
+			WHERE entity_type = 'project' AND kind = 'comment' AND customer_notified = 1 AND deleted_at IS NULL
+			AND entity_id IN (" . implode(',', array_map('intval', $ids)) . ') GROUP BY entity_id') as $r) {
+			$out[(int) $r['entity_id']] = (string) $r['at'];
+		}
+		return $out;
 	}
 
 	/** Add what is newly due and withdraw uncleared lines that no longer are. */
@@ -190,7 +264,9 @@ final class CustomerNotices
 		$seenDates = []; // target key => dates already raised
 		foreach ($existing as $n) {
 			$key = $n['notify_on'] . ':' . (int) $n['task_id'];
-			if ($n['task_id'] === null) {
+			if ($n['notify_on'] === 'stale') {
+				$key = 'stale';
+			} elseif ($n['task_id'] === null) {
 				$key = 'orphan:' . $n['id'];
 			}
 			$seen[$key] = true;
@@ -210,7 +286,8 @@ final class CustomerNotices
 				unset($open[$key]);
 				continue;
 			}
-			if (isset($seen[$key]) && ($d['notify_on'] !== 'target' || isset($seenDates[$key][(string) $d['event_date']]))) {
+			// (a 'stale' line is due again whenever its clock runs out, cleared ones or not)
+			if ($d['notify_on'] !== 'stale' && isset($seen[$key]) && ($d['notify_on'] !== 'target' || isset($seenDates[$key][(string) $d['event_date']]))) {
 				continue; // already raised, and cleared
 			}
 			if ($d['notify_on'] === 'target' && isset($seen[$key])) {
@@ -228,6 +305,9 @@ final class CustomerNotices
 	/** The text of one line with its date, as shown on the project. */
 	public static function line(array $n): string
 	{
+		if ($n['notify_on'] === 'stale') {
+			return 'No customer update since ' . fmt_date((string) $n['event_date']);
+		}
 		if (!$n['event_date']) {
 			return $n['body'];
 		}
@@ -316,7 +396,7 @@ final class CustomerNotices
 	 * @param int[] $ids
 	 * @return int lines cleared
 	 */
-	public static function clear(int $projectId, array $ids, string $outcome, ?string $note): int
+	public static function clear(int $projectId, array $ids, string $outcome, ?string $note, bool $noteAsComment = true): int
 	{
 		if (!isset(self::OUTCOMES[$outcome]) || !$ids) {
 			return 0;
@@ -326,7 +406,7 @@ final class CustomerNotices
 		if (!$rows) {
 			return 0;
 		}
-		self::inTransaction(static function () use ($projectId, $rows, $outcome, $note) {
+		self::inTransaction(static function () use ($projectId, $rows, $outcome, $note, $noteAsComment) {
 			$now = now_utc();
 			foreach ($rows as $n) {
 				Db::update('customer_notices', (int) $n['id'], ['cleared_at' => $now, 'cleared_by' => Auth::id(), 'outcome' => $outcome, 'clear_note' => $note]);
@@ -335,7 +415,7 @@ final class CustomerNotices
 			Activity::event('project', $projectId, self::OUTCOMES[$outcome] . ': ' . $lines);
 			// The typed note is the person's own words, so it goes in the log as their comment
 			// (shown under Comments only), with the cleared lines for context
-			if ($note !== null) {
+			if ($note !== null && $noteAsComment) {
 				Activity::comment('project', $projectId, self::OUTCOMES[$outcome] . ' (' . $lines . '): ' . $note);
 			}
 			Db::update('projects', $projectId, ['updated_at' => $now]);

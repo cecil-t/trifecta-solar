@@ -348,6 +348,17 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 		<h2>Latest comment</h2>
 		<a href="#log" class="btn btn-ghost btn-small">Project log &darr;</a>
 	</div>
+	<?php if (!empty($updateClock)): $uc = $updateClock; $left = (int) round((strtotime($uc['due']) - strtotime(date('Y-m-d'))) / 86400); ?>
+		<p class="update-clock small<?= $uc['paused'] === null && $left <= 0 ? ' is-due' : '' ?>" title="A comment marked Customer notified, or clearing the Notify customer card, restarts the clock">
+			Last customer update <strong><?= e(fmt_date($uc['last'])) ?></strong>
+			<?php if ($uc['paused'] !== null): ?>
+				&middot; <span class="muted">clock paused while <?= e($uc['paused']) ?></span>
+			<?php else: ?>
+				&middot; next due by <strong><?= e(fmt_date($uc['due'])) ?></strong>
+				(<?= $left > 1 ? 'in ' . $left . ' days' : ($left === 1 ? 'tomorrow' : ($left === 0 ? 'due today' : 'overdue by ' . -$left . ' ' . ($left === -1 ? 'day' : 'days'))) ?>)
+			<?php endif; ?>
+		</p>
+	<?php endif; ?>
 	<?php if ($lastComment): $c = $lastComment; ?>
 		<div class="activity-item">
 			<span class="avatar avatar-sm"><?= e($c['user_initials'] ?: ($c['user_name'] ? mb_substr($c['user_name'], 0, 1) : 'S')) ?></span>
@@ -356,6 +367,7 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 					<strong><?= e($c['user_name'] ?? 'System') ?></strong>
 					<time datetime="<?= e($c['created_at']) ?>" title="<?= e(fmt_dt($c['created_at'])) ?>"><?= e(time_ago($c['created_at'])) ?></time>
 					<?php if ($c['edited_at']): ?><span class="muted">(edited)</span><?php endif; ?>
+					<?php if (!empty($c['customer_notified'])): ?><span class="chip chip-green">Customer notified</span><?php endif; ?>
 				</div>
 				<div class="comment-text"><?= nl2br(e($c['body']), false) ?></div>
 			</div>
@@ -500,6 +512,7 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 	<form method="post" action="/projects/<?= (int) $p['id'] ?>/comments" class="comment-form">
 		<?= Csrf::field() ?>
 		<textarea name="body" rows="2" placeholder="Add a comment... (you can edit or delete it for 7 days)" required data-enter-submit data-autogrow></textarea>
+		<label class="comment-notified" title="This comment records an update you gave the customer. It clears the Notify customer card and restarts the <?= (int) App\CustomerNotices::STALE_DAYS ?>-day clock."><input type="checkbox" name="customer_notified" value="1"> Customer notified</label>
 		<button class="btn btn-primary btn-small">Post</button>
 	</form>
 	<?= App\View::partial('partials/activity', ['entries' => $activity, 'back' => $back . '#log']) ?>

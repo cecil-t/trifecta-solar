@@ -644,6 +644,7 @@ final class ProjectController
 			'templateTasks' => $templateTasks,
 			'activity' => Activity::feed('project', $id, $commentsOnly),
 			'lastComment' => Activity::latestComment('project', $id),
+			'updateClock' => CustomerNotices::clock($id),
 			'commentsOnly' => $commentsOnly,
 			'commission' => \App\Commissions::forProject($id),
 			'production' => \App\ProductionCheck::forProject($p, \App\ProductionCheck::startFor($p, \App\Warranties::datesFor([$id])[$id]), \App\ProductionCheck::guaranteesFor($id)),
@@ -936,8 +937,21 @@ final class ProjectController
 		$this->find($id);
 		$body = trim((string) ($_POST['body'] ?? ''));
 		if ($body !== '') {
-			Activity::comment('project', $id, $body);
+			$notified = !empty($_POST['customer_notified']);
+			if ($notified) {
+				// Telling the customer covers everything waiting in the Notify customer card, so it
+				// clears like the card's own Customer notified button, the comment as its note. It is
+				// cleared before the comment is saved, so the "No customer update" line is cleared,
+				// not withdrawn.
+				$ids = array_map(static fn (array $n) => (int) $n['id'], CustomerNotices::sync($id));
+				$cleared = CustomerNotices::clear($id, $ids, 'notified', mb_substr($body, 0, 500), false);
+				if ($cleared) {
+					flash('success', 'Customer notified: cleared ' . $cleared . ' ' . ($cleared === 1 ? 'line' : 'lines') . ' in the Notify customer card.');
+				}
+			}
+			Activity::comment('project', $id, $body, $notified);
 			Db::update('projects', $id, ['updated_at' => now_utc()]);
+			CustomerNotices::sync($id);
 		}
 		redirect('/projects/' . $id . '#log');
 	}

@@ -11,11 +11,11 @@ final class Activity
 {
 	public const COMMENT_EDIT_DAYS = 7;
 
-	public static function comment(string $type, int $id, string $body): int
+	public static function comment(string $type, int $id, string $body, bool $customerNotified = false): int
 	{
 		return Db::insert('activity_log', [
 			'entity_type' => $type, 'entity_id' => $id, 'kind' => 'comment',
-			'user_id' => Auth::id(), 'body' => trim($body),
+			'user_id' => Auth::id(), 'body' => trim($body), 'customer_notified' => $customerNotified ? 1 : 0,
 		]);
 	}
 
