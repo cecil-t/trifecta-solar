@@ -471,7 +471,7 @@
 	form.addEventListener('click', (e) => {
 		const pencil = e.target.closest('.pl-pencil');
 		if (pencil) {
-			const pop = pencil.closest('.pl-unit').querySelector('.pl-ovr-pop');
+			const pop = pencil.closest('.pl-unit, .pl-qty').querySelector('.pl-ovr-pop');
 			closeAllPops(pop);
 			pop.hidden = !pop.hidden;
 			if (!pop.hidden) pop.querySelector('.pl-ovr-price').focus();
@@ -494,8 +494,8 @@
 		if (clear) {
 			const pop = clear.closest('.pl-ovr-pop');
 			pop.querySelectorAll('input').forEach((i) => { i.value = ''; });
-			// and take today's catalog price for the line (it keeps its picked price otherwise)
-			const refresh = clear.closest('.pl-unit').querySelector('.pl-refresh');
+			// and, for a price, take today's catalog price for the line (it keeps its picked price otherwise)
+			const refresh = clear.closest('.pl-unit') && clear.closest('.pl-unit').querySelector('.pl-refresh');
 			if (refresh) refresh.value = '1';
 			closePop(pop);
 			schedule();
@@ -506,7 +506,7 @@
 	form.addEventListener('keydown', (e) => {
 		const pop = e.target.closest && e.target.closest('.pl-ovr-pop');
 		if (!pop) return;
-		if (e.key === 'Escape') { closePop(pop); pop.closest('.pl-unit').querySelector('.pl-pencil').focus(); }
+		if (e.key === 'Escape') { closePop(pop); pop.closest('.pl-unit, .pl-qty').querySelector('.pl-pencil').focus(); }
 		if (e.key === 'Enter') { e.preventDefault(); pop.querySelector('.pl-ovr-done').click(); }
 	});
 
@@ -576,10 +576,15 @@
 			const row = form.querySelector('.pl-row[data-key="' + CSS.escape(l.key) + '"]');
 			if (!row) return;
 			row.classList.remove('pl-unpriced');
-			['qty', 'unit', 'cost', 'tax', 'retail', 'rpw', 'why'].forEach((k) => {
+			['qty', 'qty_tag', 'qty_why', 'unit', 'cost', 'tax', 'retail', 'rpw', 'why'].forEach((k) => {
 				const el = row.querySelector('[data-l="' + k + '"]');
 				if (el) setText(el, l[k]);
 			});
+			const qtyBox = row.querySelector('.pl-qty-auto');
+			if (qtyBox) {
+				qtyBox.classList.toggle('is-overridden', !!l.qty_overridden);
+				qtyBox.title = l.qty_overridden ? 'Automatic: ' + l.qty_auto : 'Automatic quantity';
+			}
 			const unitBox = row.querySelector('.pl-unit');
 			if (unitBox) unitBox.classList.toggle('is-overridden', !!l.overridden);
 			const unitEl = row.querySelector('[data-l="unit"]');
@@ -589,6 +594,8 @@
 			if (l.pass) flags.appendChild(chip('Pass-through', 'chip-blue'));
 			if (l.pays) flags.appendChild(chip('Pays the salesperson', 'chip-green'));
 			if (l.override_pending) flags.appendChild(chip('Type a reason to use the override', 'chip-red'));
+			if (l.qty_pending) flags.appendChild(chip('Type a reason to use the quantity', 'chip-red'));
+			if (l.qty_overridden) flags.appendChild(chip('Quantity changed from ' + l.qty_auto + ' auto', 'chip-orange'));
 			if (l.retired) flags.appendChild(chip('Retired from the catalog', 'chip-red'));
 			else if (l.changed) flags.appendChild(chip('Catalog price changed', 'chip-red'));
 			if (l.stale && !l.retired) flags.appendChild(chip('Check price: ' + (l.price_date || 'never dated'), 'chip-orange'));

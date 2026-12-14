@@ -423,7 +423,21 @@ final class Designs
 				if ($ovr !== null && $strict && $ovr < 0) {
 					throw new \InvalidArgumentException('The price override on ' . $snap['name'] . ' can\'t be below zero.');
 				}
+				$qo = null;
+				$qwhy = '';
+				if ($snap['qty_rule'] !== 'manual') {
+					$qo = $num($r['qty_override'] ?? '', 'Quantity for ' . $snap['name']);
+					$qwhy = trim((string) ($r['qty_reason'] ?? ''));
+					if ($qo !== null && $strict && $qwhy === '') {
+						throw new \InvalidArgumentException('Type a reason for the changed quantity on ' . $snap['name'] . '.');
+					}
+					if ($qo !== null && $strict && $qo < 0) {
+						throw new \InvalidArgumentException('The quantity on ' . $snap['name'] . ' can\'t be below zero.');
+					}
+				}
 				$lines[] = $snap + [
+					'qty_override' => $qo,
+					'qty_reason' => $qo !== null ? (mb_substr($qwhy, 0, 200) ?: null) : null,
 					'price_override' => $ovr,
 					'override_reason' => $ovr !== null ? ($why ?: null) : null,
 					'id' => $old ? $lineId : null,

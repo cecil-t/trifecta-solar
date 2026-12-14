@@ -420,7 +420,17 @@ $prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 								</div>
 								<div class="pl-qty">
 									<input type="text" name="lines[<?= e($cat) ?>][<?= $k ?>][qty]" value="<?= e($l && $l['qty'] !== null ? $pf((float) $l['qty'], 2) : '') ?>" inputmode="<?= App\Designs::fractionsOk($cat) ? 'decimal' : 'numeric' ?>" aria-label="Quantity" class="pl-qty-input" <?= $rule === 'manual' ? '' : 'hidden' ?><?= $layoutMaster && $cat === 'modules' ? ' readonly title="Set by the site layout"' : '' ?>>
-									<span class="pl-qty-auto muted" <?= $rule === 'manual' ? 'hidden' : '' ?> title="Automatic quantity"><span data-l="qty"><?= $c ? e(Presales::field($c['qty_resolved'], 2)) : '' ?></span> <?= $rule === 'dc_watts' ? 'W' : 'auto' ?></span>
+									<?php $qOver = $c && !empty($c['qty_overridden']); ?>
+									<span class="pl-qty-auto muted<?= $qOver ? ' is-overridden' : '' ?>" <?= $rule === 'manual' ? 'hidden' : '' ?> title="<?= $qOver ? 'Automatic: ' . e(Presales::field((float) $c['qty_auto'], 2)) : 'Automatic quantity' ?>"><span data-l="qty"><?= $c ? e(Presales::field($c['qty_resolved'], 2)) : '' ?></span> <span data-l="qty_tag"><?= $rule === 'dc_watts' ? 'W' : ($qOver ? 'set' : 'auto') ?></span><?php if ($rule !== 'dc_watts'): ?><button type="button" class="pl-pencil pl-qty-pencil" title="Change this quantity" aria-label="Change quantity" <?= $l && !$isCustom ? '' : 'hidden' ?>><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M11.3 1.7a1.5 1.5 0 0 1 2.1 0l.9.9a1.5 1.5 0 0 1 0 2.1L5.6 13.4 2 14l.6-3.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button><?php endif; ?></span>
+									<?php if ($rule !== 'dc_watts'): ?>
+										<small class="pl-ovr-why" data-l="qty_why"><?= $qOver ? e((string) $c['qty_reason']) : '' ?></small>
+										<div class="pl-ovr-pop pl-qty-pop" hidden>
+											<label>Quantity <input type="text" name="lines[<?= e($cat) ?>][<?= $k ?>][qty_override]" value="<?= e($l && ($l['qty_override'] ?? null) !== null ? $pf((float) $l['qty_override'], 2) : '') ?>" inputmode="numeric" class="pl-ovr-price"></label>
+											<label>Reason <input type="text" name="lines[<?= e($cat) ?>][<?= $k ?>][qty_reason]" value="<?= e((string) ($l['qty_reason'] ?? '')) ?>" maxlength="200" class="pl-ovr-reason" placeholder="Required, e.g. tracker panels don't need it"></label>
+											<p class="pl-ovr-help">Replaces the automatic count, on the build sheet, the proposal and the project. Use auto goes back to counting.</p>
+											<div class="pl-ovr-actions"><button type="button" class="btn btn-primary btn-small pl-ovr-done">Done</button><button type="button" class="btn btn-ghost btn-small pl-ovr-clear">Use auto</button></div>
+										</div>
+									<?php endif; ?>
 								</div>
 								<div class="num pl-unit<?= $c && $c['overridden'] ? ' is-overridden' : '' ?>">
 									<span class="pl-unit-row"><span data-l="unit"<?= $c && $c['overridden'] ? ' title="Catalog ' . e(Presales::price($c['catalog_unit'], $c['qty_rule'])) . '"' : '' ?>><?= $c ? e(Presales::price($c['unit_total'], $c['qty_rule'])) : '' ?></span><button type="button" class="pl-pencil" title="Override this price" aria-label="Override price" <?= $l && !$isCustom ? '' : 'hidden' ?>><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M11.3 1.7a1.5 1.5 0 0 1 2.1 0l.9.9a1.5 1.5 0 0 1 0 2.1L5.6 13.4 2 14l.6-3.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button></span>

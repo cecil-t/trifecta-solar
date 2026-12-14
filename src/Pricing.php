@@ -84,12 +84,17 @@ final class Pricing
 				continue;
 			}
 			$rule = $l['qty_rule'] ?? 'manual';
-			$qty = match ($rule) {
+			$qtyAuto = match ($rule) {
 				'dc_watts'     => $dcWatts,
 				'modules'      => (float) $panels,
 				'module_pairs' => (float) (int) ceil($panels / 2),
-				default        => max(0.0, (float) ($l['qty'] ?? 0)),
+				default        => null,
 			};
+			// A worked-out quantity can be typed over, with a reason (e.g. rapid shutdown on the roof
+			// panels only); without a reason the typed number waits and the line keeps its count
+			$qo = $l['qty_override'] ?? null;
+			$qtyOverridden = $qtyAuto !== null && $qo !== null && $qo !== '' && trim((string) ($l['qty_reason'] ?? '')) !== '';
+			$qty = $qtyAuto === null ? max(0.0, (float) ($l['qty'] ?? 0)) : ($qtyOverridden ? max(0.0, (float) $qo) : $qtyAuto);
 			$catalogUnit = (float) ($l['price'] ?? 0) + (float) ($l['shipping'] ?? 0);
 			$ovr = $l['price_override'] ?? null;
 			$lineOverridden = $ovr !== null && $ovr !== '' && trim((string) ($l['override_reason'] ?? '')) !== '';
@@ -134,7 +139,9 @@ final class Pricing
 				$hasSitework = true;
 			}
 			$out[$i] = $l + [
-				'qty_resolved' => $qty, 'unit_total' => $unit, 'subtotal' => $subtotal, 'min_applied' => $minApplied,
+				'qty_resolved' => $qty, 'qty_auto' => $qtyAuto, 'qty_overridden' => $qtyOverridden,
+				'qty_override_pending' => $qtyAuto !== null && !$qtyOverridden && $qo !== null && $qo !== '',
+				'unit_total' => $unit, 'subtotal' => $subtotal, 'min_applied' => $minApplied,
 				'overridden' => $lineOverridden, 'catalog_unit' => $catalogUnit + $addOns,
 				'override_pending' => !$lineOverridden && $ovr !== null && $ovr !== '',
 				'taxable' => $taxable, 'tax' => $tax, 'cost' => $cost, 'pass' => $pass, 'pays_sales' => $paysSales,

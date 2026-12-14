@@ -199,6 +199,13 @@ final class DesignController
 			if ($old) {
 				$seen[(int) $l['id']] = true;
 			}
+			$qWas = $old && $old['qty_override'] !== null ? [(float) $old['qty_override'], (string) $old['qty_reason']] : null;
+			$qNow = !empty($calc['lines'][$i]['qty_overridden']) ? [(float) $l['qty_override'], (string) $l['qty_reason']] : null;
+			if ($qNow && $qNow !== $qWas) {
+				$out[] = 'quantity on ' . $l['name'] . ' set to ' . Presales::field($qNow[0], 2) . ' (auto ' . Presales::field((float) $calc['lines'][$i]['qty_auto'], 2) . '): ' . $qNow[1];
+			} elseif ($qWas && !$qNow) {
+				$out[] = 'quantity on ' . $l['name'] . ' back to auto';
+			}
 			$was = $old && $old['price_override'] !== null ? [(float) $old['price_override'], (string) $old['override_reason']] : null;
 			$now = !empty($calc['lines'][$i]['overridden']) ? [(float) $l['price_override'], (string) $l['override_reason']] : null;
 			if ($now && $now !== $was) {
@@ -254,6 +261,11 @@ final class DesignController
 				'key' => (string) ($l['_key'] ?? ''),
 				'cat' => $l['category'],
 				'qty' => $c ? Presales::field($c['qty_resolved'], 2) : '',
+				'qty_tag' => $c && $c['qty_rule'] === 'dc_watts' ? 'W' : ($c && $c['qty_overridden'] ? 'set' : 'auto'),
+				'qty_overridden' => $c ? $c['qty_overridden'] : false,
+				'qty_auto' => $c && $c['qty_auto'] !== null ? Presales::field($c['qty_auto'], 2) : '',
+				'qty_pending' => $c ? $c['qty_override_pending'] : false,
+				'qty_why' => $c && $c['qty_overridden'] ? (string) $c['qty_reason'] : '',
 				'unit' => $c ? Presales::price($c['unit_total'], $c['qty_rule']) : '',
 				'subtotal' => $c ? $m($c['subtotal']) : '',
 				'tax' => $c && $c['tax'] > 0 ? $m($c['tax']) : '',
