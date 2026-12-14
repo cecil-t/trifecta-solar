@@ -422,7 +422,9 @@ tr.clickable { cursor: pointer; }
 .update-clock { margin: 0 0 .6rem; color: var(--muted); }
 .update-clock strong { color: var(--text); font-weight: 600; }
 .update-clock.is-due, .update-clock.is-due strong { color: var(--red); }
-.comment-form .comment-notified { flex-direction: row; align-items: center; gap: .35rem; white-space: nowrap; margin-bottom: .35rem; font-weight: 500; }
+.comment-form .comment-notified { flex-direction: row; align-items: center; gap: .4rem; margin-bottom: .2rem; font-weight: 500; line-height: 1.2; }
+.comment-form .comment-notified span { width: 4.6rem; }
+@media (max-width: 760px) { .comment-form .comment-notified span { width: auto; } }
 .comment-edit { margin-top: .3rem; font-size: .82rem; }
 .comment-edit summary { cursor: pointer; color: var(--muted); }
 .comment-edit form { margin-top: .4rem; }

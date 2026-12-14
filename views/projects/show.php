@@ -512,7 +512,7 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 	<form method="post" action="/projects/<?= (int) $p['id'] ?>/comments" class="comment-form">
 		<?= Csrf::field() ?>
 		<textarea name="body" rows="2" placeholder="Add a comment... (you can edit or delete it for 7 days)" required data-enter-submit data-autogrow></textarea>
-		<label class="comment-notified" title="This comment records an update you gave the customer. It clears the Notify customer card and restarts the <?= (int) App\CustomerNotices::STALE_DAYS ?>-day clock."><input type="checkbox" name="customer_notified" value="1"> Customer notified</label>
+		<label class="comment-notified" title="This comment records an update you gave the customer. It clears the Notify customer card and restarts the <?= (int) App\CustomerNotices::STALE_DAYS ?>-day clock."><input type="checkbox" name="customer_notified" value="1"> <span>Customer notified</span></label>
 		<button class="btn btn-primary btn-small">Post</button>
 	</form>
 	<?= App\View::partial('partials/activity', ['entries' => $activity, 'back' => $back . '#log']) ?>
