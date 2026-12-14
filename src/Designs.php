@@ -771,6 +771,31 @@ final class Designs
 	 * Run the pricing for a design and its lines (rows from the database or from fromInput). The
 	 * trench builder's parts join the lines.
 	 */
+	/**
+	 * The log's note on a price change: the price, then why, when a contingency rule turned on or off by
+	 * itself (a steeper roof, a tracker or ground mount added). Rules that changed with an unchanged
+	 * price are still named. Empty when neither changed.
+	 *
+	 * @return list<string>
+	 */
+	public static function priceChanges(float $oldPrice, array $before, array $after): array
+	{
+		$was = array_column($before['contingency_rules'] ?? [], 'on', 'id');
+		$why = [];
+		foreach ($after['contingency_rules'] ?? [] as $r) {
+			$prev = (bool) ($was[$r['id']] ?? false);
+			if ($prev !== (bool) $r['on']) {
+				$pct = rtrim(rtrim(number_format((float) $r['pct'], 2), '0'), '.') . '%';
+				$why[] = $r['on'] ? 'contingency "' . $r['name'] . '" added, +' . $pct . (!empty($r['why']) ? ': ' . lcfirst((string) $r['why']) : '')
+					: 'contingency "' . $r['name'] . '" removed, -' . $pct;
+			}
+		}
+		if (abs($oldPrice - (float) $after['price']) > 0.5) {
+			return ['price ' . Presales::money($oldPrice) . ' to ' . Presales::money((float) $after['price']) . ($why ? ' (' . implode('; ', $why) . ')' : '')];
+		}
+		return $why;
+	}
+
 	public static function calc(array $d, array $lines, array $arrays, ?array $trench = null): array
 	{
 		$d += self::leadFacts((int) ($d['opportunity_id'] ?? 0));

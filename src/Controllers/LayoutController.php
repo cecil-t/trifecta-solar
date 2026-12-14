@@ -132,6 +132,8 @@ final class LayoutController
 		$before = Layout::decode($d['layout_json']);
 		$treeNote = self::treeShading($o, $layout, $before);
 		$changes = Db::transaction(static function () use ($d, $layout): array {
+			// The sheet as it was, to say why the price moved
+			$was = Designs::calc($d, Designs::lines((int) $d['id']), Designs::arrays((int) $d['id']));
 			Db::update('presales_designs', (int) $d['id'], ['layout_json' => json_encode($layout), 'layout_at' => now_utc(), 'layout_by' => Auth::id()]);
 			$changes = Layout::syncArrays($d, $layout);
 			// Price and size follow the new panel count
@@ -145,9 +147,7 @@ final class LayoutController
 			if ((string) $install !== (string) $fresh['install_type']) {
 				$changes[] = 'install type ' . Projects::installLabel($fresh['install_type'], 'not set') . ' to ' . Projects::installLabel($install, 'not set');
 			}
-			if (abs((float) $d['price_total'] - $calc['price']) > 0.5) {
-				$changes[] = 'price ' . Presales::money((float) $d['price_total']) . ' to ' . Presales::money($calc['price']);
-			}
+			$changes = [...$changes, ...Designs::priceChanges((float) $d['price_total'], $was, $calc)];
 			Db::update('presales_opportunities', (int) $d['opportunity_id'], ['updated_at' => now_utc()]);
 			return $changes;
 		});

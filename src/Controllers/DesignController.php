@@ -113,11 +113,9 @@ final class DesignController
 			foreach (Designs::lines($id) as $l) {
 				$before[(int) $l['id']] = $l;
 			}
+			$was = Designs::calc($d, array_values($before), Designs::arrays($id));
 			Designs::save($d, $f, $lines, $arrays, $calc, $trench);
-			$changes = [];
-			if (abs((float) $d['price_total'] - $calc['price']) > 0.5) {
-				$changes[] = 'price ' . Presales::money((float) $d['price_total']) . ' to ' . Presales::money($calc['price']);
-			}
+			$changes = Designs::priceChanges((float) $d['price_total'], $was, $calc);
 			$changes = [...$changes, ...self::overrideChanges($before, $lines, $calc), ...self::repricedLines($before, $lines)];
 			$oldPay = array_map(static fn ($m) => $m['label'] . ' ' . $m['pct'] . '%', Designs::milestones($d['payment_milestones']));
 			$newPay = array_map(static fn ($m) => $m['label'] . ' ' . $m['pct'] . '%', Designs::milestones($f['payment_milestones']));
