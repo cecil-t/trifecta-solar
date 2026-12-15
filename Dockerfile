@@ -14,7 +14,7 @@ RUN a2enmod headers \
 # (checked by hash). Both live in /opt/sam, outside the app folder, because docker-compose.yml
 # bind-mounts the repo over /var/www/app. bin/sam.py runs it; App\Sam calls that script.
 # To upgrade: change the versions and hashes here, then rebuild.
-ARG PYSAM_VERSION=8.0.0
+ARG PYSAM_VERSION=8.0.0.post1
 # NumPy for the site layout's tree shading (bin/shade.py), in the same venv
 ARG NUMPY_VERSION=2.5.5
 ARG SAM_LIBRARY_TAG=2026.7.3.r0.ssc.308
