@@ -221,10 +221,11 @@ function help_link(string $topic, bool $corner = false): string
  * The up and down buttons of a degree field (degrees.js): put them after the input inside
  * <span class="deg-step">. They step to the next whole degree; the Up and Down keys do the same.
  */
-function deg_buttons(): string
+function deg_buttons(string $step = 'one degree'): string
 {
+	$s = e($step);
 	return '<span class="deg-btns">'
-		. '<button type="button" data-deg-step="1" aria-label="Up one degree" title="Up one degree (Up arrow key)" tabindex="-1">&#9650;</button>'
-		. '<button type="button" data-deg-step="-1" aria-label="Down one degree" title="Down one degree (Down arrow key)" tabindex="-1">&#9660;</button>'
+		. '<button type="button" data-deg-step="1" aria-label="Up ' . $s . '" title="Up ' . $s . ' (Up arrow key)" tabindex="-1">&#9650;</button>'
+		. '<button type="button" data-deg-step="-1" aria-label="Down ' . $s . '" title="Down ' . $s . ' (Down arrow key)" tabindex="-1">&#9660;</button>'
 		. '</span>';
 }

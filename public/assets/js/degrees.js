@@ -4,7 +4,8 @@
 // - The buttons and the Up and Down keys step to the next whole degree (26.6 goes to 27 or 26).
 // - A roof pitch typed as 6/12 (or 6:12, 6 in 12) turns into degrees when the field changes.
 // - data-deg-size="5" steps by 5 (heights in feet); data-deg-plain takes plain numbers only (no
-//   pitch conversion), for fields that are not angles.
+//   pitch conversion), for fields that are not angles or not tilts (azimuth).
+// - data-deg-wrap="360" goes round instead of stopping at the ends (azimuth: 359.5 up is 0).
 // - With data-deg-ratio, the line under the field names the whole roof pitch within a degree of
 //   the angle, on roofs only: a row marked data-deg-row whose data-deg-mount select is not "roof"
 //   shows none.
@@ -72,7 +73,8 @@
 		const cur = wrap.hasAttribute('data-deg-plain') ? (raw !== '' && isFinite(Number(raw)) ? Number(raw) : null) : parse(raw);
 		const base = cur === null ? (dir > 0 ? min - size : min + size) : cur;
 		const next = dir > 0 ? (Math.floor(base / size + 1e-6) + 1) * size : (Math.ceil(base / size - 1e-6) - 1) * size;
-		input.value = String(Math.max(min, Math.min(max, Math.round(next * 100) / 100)));
+		const w = parseFloat(wrap.dataset.degWrap || '0');
+		input.value = String(w > 0 ? Math.round((((next % w) + w) % w) * 100) / 100 : Math.max(min, Math.min(max, Math.round(next * 100) / 100)));
 		fire(input);
 	};
 

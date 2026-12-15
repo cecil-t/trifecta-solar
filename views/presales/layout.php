@@ -196,7 +196,9 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 							<span class="deg-step" data-deg-max="75"><input type="text" id="sel-pitch" title="Degrees. A roof pitch like 6/12 also works and turns into degrees." inputmode="decimal" autocomplete="off"><?= deg_buttons() ?></span>
 							<span class="deg-ratio" id="sel-pitch-ratio"></span>
 						</div>
-						<label>Azimuth (&deg;) <input type="text" id="sel-az" inputmode="decimal" title="The way the panels face, degrees from true north (180 = south). Turning the array changes it."></label>
+						<div class="deg-field"><label for="sel-az">Azimuth (&deg;)</label>
+							<span class="deg-step" data-deg-plain data-deg-size="0.5" data-deg-wrap="360"><input type="text" id="sel-az" inputmode="decimal" autocomplete="off" title="The way the panels face, degrees from true north (180 = south). Turning the array changes it. The arrows and the Up and Down keys step half a degree."><?= deg_buttons('half a degree') ?></span>
+						</div>
 						<label class="span-2" id="sel-face-wrap" hidden>Tilt from Google roof face
 							<select id="sel-face"></select>
 						</label>
@@ -276,7 +278,7 @@ $inch = static fn (float $m): string => rtrim(rtrim(number_format($m / 0.0254, 2
 					<summary>Tips and shortcuts</summary>
 					<ul class="small">
 						<li><strong>Draw:</strong> click and drag a box. Started on a Google roof face, it lines up with the face and takes its tilt and direction; otherwise it lines up with the last array (or faces south). Turn it with the round handle, or Flip facing.</li>
-						<li><strong>Tilt</strong> shortens panels as seen from above (a 6/12 roof, 26.6&deg;, shows a 66 in panel as 59 in), so set it before judging the fit. It is in degrees: type it, or step a whole degree with the arrows or the Up and Down keys. A roof pitch typed like 6/12 turns into degrees. When the tilt is within a degree of a whole roof pitch, the pitch shows under the field.</li>
+						<li><strong>Tilt</strong> shortens panels as seen from above (a 6/12 roof, 26.6&deg;, shows a 66 in panel as 59 in), so set it before judging the fit. It is in degrees: type it, or step a whole degree with the arrows or the Up and Down keys. A roof pitch typed like 6/12 turns into degrees. When the tilt is within a degree of a whole roof pitch, the pitch shows under the field. A selected array's <strong>Azimuth</strong> steps half a degree the same way.</li>
 						<li><strong>Pan:</strong> right-click and drag with any tool (or drag empty map with Select, or hold the space bar). <strong>Zoom:</strong> mouse wheel.</li>
 						<li><strong>Keys:</strong> V select, A draw, P panels, M measure, L hide or show labels, Esc cancel, Delete removes the selected array or measurement, arrows nudge 1 in (Shift: 1 ft), [ and ] turn it 0.5&deg; (Shift: 5&deg;), Ctrl+D duplicates, Ctrl+Z undo.</li>
 						<li><strong>Proposal view</strong> sets what the proposal's aerial shows: drag and zoom the map under the dashed frame (to show the house, barn or tree line too), then Save proposal view. Automatic view goes back to framing the arrays.</li>
