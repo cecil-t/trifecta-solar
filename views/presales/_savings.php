@@ -107,8 +107,9 @@ $model = Savings::model($d);
 				<option value="pct" <?= ($x['kind'] ?? '') === 'pct' ? 'selected' : '' ?>>% of price</option>
 			</select>
 			<select name="incentives[<?= $i ?>][timing]" aria-label="When it comes">
-				<option value="upfront" <?= ($x['timing'] ?? '') !== 'year1' ? 'selected' : '' ?>>Up front (rebate, grant)</option>
-				<option value="year1" <?= ($x['timing'] ?? '') === 'year1' ? 'selected' : '' ?>>Year one (tax credit)</option>
+				<?php foreach (App\Savings::TIMINGS as $tk => $tl): ?>
+					<option value="<?= e($tk) ?>" <?= App\Savings::timing($x['timing'] ?? null) === $tk ? 'selected' : '' ?>><?= e($tl) ?></option>
+				<?php endforeach; ?>
 			</select>
 			<button type="button" class="btn btn-ghost btn-small row-del" title="Remove" aria-label="Remove this incentive">&times;</button>
 			</div>
@@ -152,12 +153,14 @@ $model = Savings::model($d);
 		</label>
 	</div>
 	<h3 class="mt-sm">Financing estimate</h3>
-	<p class="hint">Optional: a monthly payment beside the cash price. Not part of the savings.</p>
+	<p class="hint">Optional: a monthly payment beside the cash price. Not part of the savings. The amount financed is the price less any incentive set as a discount at sale, less the down payment.</p>
 	<div class="grid-form">
 		<label>Down payment ($) <input type="text" name="finance_down" value="<?= e($f($d['finance_down'], 2)) ?>" inputmode="decimal"></label>
 		<label>Rate (APR %) <input type="text" name="finance_rate" value="<?= e($f($d['finance_rate'], 3)) ?>" inputmode="decimal"></label>
 		<label>Term (years) <input type="text" name="finance_years" value="<?= e((string) ($d['finance_years'] ?? '')) ?>" inputmode="numeric"></label>
 	</div>
+	<label class="boxwrap mt-sm"><input type="checkbox" name="finance_direct" value="1" <?= !empty($d['finance_direct']) ? 'checked' : '' ?>> The finance company pays Trifecta: leave the payment schedule off the proposal</label>
+	<small class="hint">For a program that finances the whole system (Propel, for one). The customer pays the lender, not us.</small>
 	<div class="guarantee-box mt-sm">
 		<?php if ($isAdmin): ?>
 			<input type="hidden" name="guarantee_present" value="1">

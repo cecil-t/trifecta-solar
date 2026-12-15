@@ -279,11 +279,16 @@ final class Proposal
 
 		$loan = null;
 		if ($d['finance_rate'] !== null && $d['finance_years']) {
+			// Financed: the price less any discount at sale (the customer never pays it) and the down payment
 			$down = (float) ($d['finance_down'] ?? 0);
-			$loan = Savings::loan(max(0.0, (float) $calc['price'] - $down), (float) $d['finance_rate'], (int) $d['finance_years']);
+			$discount = Savings::atSale($d, (float) $calc['price']);
+			$loan = Savings::loan(max(0.0, (float) $calc['price'] - $discount - $down), (float) $d['finance_rate'], (int) $d['finance_years']);
 			if ($loan) {
-				$loan += ['down' => $down, 'rate' => (float) $d['finance_rate'], 'years' => (int) $d['finance_years']];
+				$loan += ['down' => $down, 'discount' => $discount, 'rate' => (float) $d['finance_rate'], 'years' => (int) $d['finance_years']];
 			}
+		}
+		if (!empty($d['finance_direct']) && !$loan) {
+			$warnings[] = 'The build sheet says the finance company pays Trifecta, so the payment schedule is left off, but it has no financing estimate (rate and term).';
 		}
 
 		$steps = [];

@@ -328,8 +328,10 @@ final class Savings
 			if ($amt <= 0) {
 				continue;
 			}
-			$incentives[] = ['label' => (string) $x['label'], 'amount' => $amt, 'timing' => $x['timing'] === 'year1' ? 'year1' : 'upfront'];
-			$x['timing'] === 'year1' ? $year1 += $amt : $upfront += $amt;
+			// A discount at sale lowers the money put in at the start, like an up-front rebate
+			$timing = self::timing($x['timing'] ?? null);
+			$incentives[] = ['label' => (string) $x['label'], 'amount' => $amt, 'timing' => $timing];
+			$timing === 'year1' ? $year1 += $amt : $upfront += $amt;
 		}
 		$price = (float) $in['price'];
 		$dep = $in['depreciation'] ?? null;
@@ -494,6 +496,31 @@ final class Savings
 		return $whole . ' year' . ($whole === 1 ? '' : 's') . ($months ? ', ' . $months . ' month' . ($months === 1 ? '' : 's') : '');
 	}
 
+	/** Incentive timings: up front (a rebate or grant), a discount at sale, or year one (a tax credit). */
+	public const TIMINGS = ['upfront' => 'Up front (rebate, grant)', 'sale' => 'Discount at sale (lowers the amount financed)', 'year1' => 'Year one (tax credit)'];
+
+	/** A saved or posted timing, 'upfront' when unknown. */
+	public static function timing(mixed $t): string
+	{
+		return is_string($t) && isset(self::TIMINGS[$t]) ? $t : 'upfront';
+	}
+
+	/**
+	 * The build sheet's discounts at sale in dollars: a program discount the customer never pays (a
+	 * prepaid financing program's), so it comes off the amount financed as well as the net cost.
+	 */
+	public static function atSale(array $d, float $price): float
+	{
+		$sum = 0.0;
+		foreach (self::incentiveRows($d) as $x) {
+			if (self::timing($x['timing'] ?? null) === 'sale') {
+				$v = (float) ($x['value'] ?? 0);
+				$sum += ($x['kind'] ?? 'amount') === 'pct' ? round($price * $v / 100, 2) : $v;
+			}
+		}
+		return $sum;
+	}
+
 	/** The build sheet's incentives as saved: [label, kind amount|pct, value, timing]. */
 	public static function incentiveRows(array $d): array
 	{
@@ -641,7 +668,7 @@ final class Savings
 		foreach (self::incentiveRows($d) as $x) {
 			$v = (float) ($x['value'] ?? 0);
 			$inc[] = ['label' => (string) ($x['label'] ?? 'Incentive'), 'amount' => ($x['kind'] ?? 'amount') === 'pct' ? $price * $v / 100 : $v,
-				'timing' => ($x['timing'] ?? 'upfront') === 'year1' ? 'year1' : 'upfront', 'pct' => ($x['kind'] ?? '') === 'pct' ? $v : null];
+				'timing' => self::timing($x['timing'] ?? null), 'pct' => ($x['kind'] ?? '') === 'pct' ? $v : null];
 		}
 		$depInfo = null;
 		if (self::depreciationOn($o, $d)) {

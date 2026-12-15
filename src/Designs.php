@@ -669,11 +669,12 @@ final class Designs
 				continue;
 			}
 			$inc[] = ['label' => mb_substr($label ?: 'Incentive', 0, 80), 'kind' => $kind, 'value' => $v,
-				'timing' => ($r['timing'] ?? '') === 'year1' ? 'year1' : 'upfront'];
+				'timing' => Savings::timing($r['timing'] ?? null)];
 		}
 		$f['incentives'] = $inc ? json_encode($inc) : null;
 
 		$f['finance_down'] = $num($post['finance_down'] ?? '', 'Down payment');
+		$f['finance_direct'] = empty($post['finance_direct']) ? 0 : 1;
 		$f['finance_rate'] = $num($post['finance_rate'] ?? '', 'Interest rate');
 		$years = $num($post['finance_years'] ?? '', 'Loan term');
 		$f['finance_years'] = $years === null ? null : (int) round($years);

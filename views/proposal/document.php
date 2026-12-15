@@ -368,7 +368,7 @@ $incNote = $hasInc ? '<p class="footnote"><sup>*</sup> Includes the incentives l
 				<?php if ($kwDc > 0): ?><tr class="sub<?= $annual ? '' : ' sub-last' ?>"><th>Price per watt</th><td class="num"><?= e($m2($price / ($kwDc * 1000))) ?></td></tr><?php endif; ?>
 				<?php if ($annual): ?><tr class="sub sub-last"><th>Price per kWh of yearly production (<?= e($n0($annual)) ?> kWh)</th><td class="num"><?= e($m2($price / $annual)) ?></td></tr><?php endif; ?>
 				<?php foreach ($r['incentives'] ?? [] as $x): ?>
-					<tr><th><?= e($x['label']) ?><div class="small"><?= $x['timing'] === 'year1' ? 'Tax credit, claimed for year one' : 'Reduces the cost up front' ?></div></th><td class="num">&minus;<?= e($m2($x['amount'])) ?></td></tr>
+					<tr><th><?= e($x['label']) ?><div class="small"><?= match ($x['timing']) { 'year1' => 'Tax credit, claimed for year one', 'sale' => 'Taken off the price; you never pay it', default => 'Reduces the cost up front' } ?></div></th><td class="num">&minus;<?= e($m2($x['amount'])) ?></td></tr>
 				<?php endforeach; ?>
 				<tr class="total"><th>Net cost</th><td class="num"><?= e($m2($netCost)) ?></td></tr>
 			</table>
@@ -378,7 +378,7 @@ $incNote = $hasInc ? '<p class="footnote"><sup>*</sup> Includes the incentives l
 			<h2>Financing</h2>
 			<?php if ($loan): ?>
 				<table class="kv kv-money">
-					<tr><th>Down payment</th><td class="num"><?= e($m2($loan['down'])) ?></td></tr>
+					<?php if ($loan['down'] > 0 || !$loan['discount']): ?><tr><th>Down payment</th><td class="num"><?= e($m2($loan['down'])) ?></td></tr><?php endif; ?>
 					<tr><th>Amount financed</th><td class="num"><?= e($m2($loan['principal'])) ?></td></tr>
 					<tr><th>Rate and term</th><td class="num"><?= e($p1($loan['rate'], 2)) ?> APR, <?= (int) $loan['years'] ?> years</td></tr>
 					<tr class="total"><th>Monthly payment</th><td class="num"><?= e($m2($loan['payment'])) ?></td></tr>
@@ -390,6 +390,10 @@ $incNote = $hasInc ? '<p class="footnote"><sup>*</sup> Includes the incentives l
 			<?php endif; ?>
 		</div>
 	</div>
+	<?php if (!empty($d['finance_direct'])): ?>
+	<h2>Payment</h2>
+	<p>Your financing pays Trifecta Solar directly, so you make no payments to us. This proposal is valid until <?= e($longDate($until)) ?>.</p>
+	<?php else: ?>
 	<h2>Payment schedule</h2>
 	<table class="data">
 		<thead><tr><th>Payment to Trifecta Solar</th><th class="num">Amount</th></tr></thead>
@@ -399,6 +403,7 @@ $incNote = $hasInc ? '<p class="footnote"><sup>*</sup> Includes the incentives l
 		<tfoot><tr><th>Total</th><th class="num"><?= e($m2($price)) ?></th></tr></tfoot>
 	</table>
 	<p class="small">The deposit can be paid by credit card; later payments by check, wire transfer or ACH. This proposal is valid until <?= e($longDate($until)) ?>.</p>
+	<?php endif; ?>
 	<?php
 	// For the customer's accountant: shown only when the catalog has the data for every major equipment item
 	$dcKnown = $calc['domestic_content_pct'] !== null && !$calc['domestic_unknown'];
