@@ -70,9 +70,11 @@ foreach ($steps as $i => [, $done]) {
 		<h2>Customer and site</h2>
 		<dl class="kv">
 			<dt>Customer</dt><dd><?= $t['customer_id'] ? '<a href="/organizations/' . (int) $t['customer_id'] . '">' . e($t['customer_name']) . '</a>' : $muted('Not set') ?></dd>
+			<?php if (!empty($t['customer_phone'])): ?><dt>Phone</dt><dd><a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $t['customer_phone'])) ?>"><?= e($t['customer_phone']) ?></a></dd><?php endif; ?>
+			<?php if (!empty($t['customer_email'])): ?><dt>Email</dt><dd><a href="mailto:<?= e($t['customer_email']) ?>"><?= e($t['customer_email']) ?></a></dd><?php endif; ?>
 			<?php foreach (array_slice($contacts, 0, 2) as $c): ?>
 				<dt><?= e($c['role'] ?: 'Contact') ?></dt>
-				<dd><?= e($c['name']) ?><?php if ($c['phone']): ?> &middot; <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $c['phone'])) ?>"><?= e($c['phone']) ?></a><?php endif; ?></dd>
+				<dd><?= e($c['name']) ?><?php if ($c['phone']): ?> &middot; <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $c['phone'])) ?>"><?= e($c['phone']) ?></a><?php endif; ?><?php if (!empty($c['email'])): ?> &middot; <a href="mailto:<?= e($c['email']) ?>"><?= e($c['email']) ?></a><?php endif; ?></dd>
 			<?php endforeach; ?>
 			<dt>Site</dt><dd><?= $site !== '' ? maps_link($site) : $muted('Not set') ?></dd>
 			<dt>Installed by</dt><dd><?= match ((string) $t['trifecta_install']) { '1' => 'Trifecta', '0' => 'Another installer', default => $muted('Unknown') } ?></dd>

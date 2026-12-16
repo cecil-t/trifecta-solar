@@ -94,7 +94,7 @@ final class Service
 	public static function find(int $id): ?array
 	{
 		return Db::one(
-			"SELECT t.*, c.name AS customer_name, p.project_number, p.name AS project_name,
+			"SELECT t.*, c.name AS customer_name, c.phone AS customer_phone, c.email AS customer_email, p.project_number, p.name AS project_name,
 					u.name AS owner_name, u.initials AS owner_initials, " . self::visitColumns() . "
 			 FROM service_tickets t
 			 LEFT JOIN organizations c ON c.id = t.customer_id
