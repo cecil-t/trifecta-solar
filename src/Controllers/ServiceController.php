@@ -48,9 +48,15 @@ final class ServiceController
 		$out = [];
 		foreach ($rows as $t) {
 			$t['status'] = Service::status($t);
-			$active = in_array($t['status'], ['open', 'scheduled'], true);
+			// Open keeps tickets ready to invoice too, so they aren't missed; they also have their own tab
+			$active = in_array($t['status'], ['open', 'scheduled', 'to_invoice'], true);
 			$counts['all']++;
-			$counts[$active ? 'active' : $t['status']]++;
+			if ($active) {
+				$counts['active']++;
+			}
+			if ($t['status'] === 'to_invoice' || $t['status'] === 'done') {
+				$counts[$t['status']]++;
+			}
 			$keep = match ($tab) {
 				'all' => true,
 				'active' => $active,
