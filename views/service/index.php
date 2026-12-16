@@ -3,8 +3,9 @@ use App\Service;
 
 $tabs = ['active' => 'Open', 'to_invoice' => 'Ready to invoice', 'done' => 'Closed', 'all' => 'All'];
 $qs = static fn (array $over) => '/service?' . http_build_query(array_filter(array_merge(['tab' => $tab, 'q' => $q], $over), static fn ($v) => $v !== '' && $v !== null));
-// The Closed list folds earlier years (by ticket # year) under a click-to-open header
-$foldYears = !$searching && $tab === 'done';
+// The Closed and All lists fold earlier years (by ticket # year) under a click-to-open header
+// (an earlier year's ticket still open shows on the Open tab as well)
+$foldYears = !$searching && in_array($tab, ['done', 'all'], true);
 $thisYear = (int) date('Y');
 $groups = [];
 foreach ($rows as $t) {
