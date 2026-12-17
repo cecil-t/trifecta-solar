@@ -274,6 +274,7 @@ final class Pricing
 		$costTotal = $baseCost + $contingency;
 
 		// Markup, commission, price
+		$discount = max(0.0, (float) ($d['discount_amount'] ?? 0));
 		$markup = (float) ($d['markup'] ?? 0);
 		$markedUp = $costTotal * (1 + $markup);
 		$extrasTotal = array_sum(array_column($extras, 'amount'));
@@ -286,6 +287,9 @@ final class Pricing
 			$commissionBase = $commissionable;
 			$preRound = $commissionable + $passTotal + $extrasTotal;
 			$price = $preRound > 0 ? self::ceilTo($preRound, $roundTo) : 0.0;
+			// The company's own discount comes off the rounded price; commission is paid on what is left
+			$listPrice = $price;
+			$price = max(0.0, $price - $discount);
 			$commissionable = max(0.0, $price - $passTotal - $extrasTotal);
 			$bonus = Commission::amounts($plan, $commissionable, $leadSource, $selfGenAllowed);
 			$commission = $bonus['commission'];
@@ -300,6 +304,8 @@ final class Pricing
 				: 0.0;
 			$preRound = $markedUp + $commission + $passTotal + $extrasTotal;
 			$price = $preRound > 0 ? self::ceilTo($preRound, $roundTo) : 0.0;
+			$listPrice = $price;
+			$price = max(0.0, $price - $discount);
 			$commissionable = max(0.0, $price - $passTotal - $extrasTotal);
 			$selfGen = 0.0;
 			$referralBonus = 0.0;
@@ -433,7 +439,10 @@ final class Pricing
 			'to_salesperson' => $toSalesperson,
 			'extras_total' => $extrasTotal,
 			'pre_round' => $preRound,
-			'rounding' => $price - $preRound,
+			'rounding' => $listPrice - $preRound,
+			'list_price' => $listPrice,
+			'discount' => $listPrice - $price,
+			'discount_label' => trim((string) ($d['discount_label'] ?? '')) ?: 'Discount',
 			'price' => $price,
 			'net_revenue' => $netRevenue,
 			'gross_margin' => $grossMargin,

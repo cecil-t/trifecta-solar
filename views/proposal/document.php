@@ -365,6 +365,7 @@ $incNote = $hasInc ? '<p class="footnote"><sup>*</sup> Includes the incentives l
 			<h2>Cash price</h2>
 			<table class="kv kv-money">
 				<tr class="with-sub"><th>Total system price<?php if (!empty($d['tax_exempt'])): ?><div class="small">Priced as tax exempt (requires your exemption certificate)</div><?php endif; ?></th><td class="num"><strong><?= e($m2($price)) ?></strong></td></tr>
+				<?php if (($calc['discount'] ?? 0) > 0): ?><tr class="sub"><th><?= e($calc['discount_label']) ?> included</th><td class="num"><?= e('-' . $m2($calc['discount'])) ?> off <?= e($m2($calc['list_price'])) ?></td></tr><?php endif; ?>
 				<?php if ($kwDc > 0): ?><tr class="sub<?= $annual ? '' : ' sub-last' ?>"><th>Price per watt</th><td class="num"><?= e($m2($price / ($kwDc * 1000))) ?></td></tr><?php endif; ?>
 				<?php if ($annual): ?><tr class="sub sub-last"><th>Price per kWh of yearly production (<?= e($n0($annual)) ?> kWh)</th><td class="num"><?= e($m2($price / $annual)) ?></td></tr><?php endif; ?>
 				<?php foreach ($r['incentives'] ?? [] as $x): ?>

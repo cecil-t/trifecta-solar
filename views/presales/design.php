@@ -263,6 +263,7 @@ $prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 				<tr><th>Pass-through items</th><td data-v="pass_total"><?= e($m($calc['pass_total'])) ?></td></tr>
 				<tr><th>Extras without markup</th><td data-v="extras_total"><?= e($m($calc['extras_total'])) ?></td></tr>
 				<tr><th>Rounded up to the next $<?= e(number_format(max(1.0, Presales::num('round_to')))) ?></th><td data-v="rounding"><?= e($m($calc['rounding'])) ?></td></tr>
+				<tr><th>Discount off the price</th><td data-v="discount"><?= $calc['discount'] > 0 ? '-' . e($m($calc['discount'])) : e($m(0)) ?></td></tr>
 				<tr class="dt-total"><th>Retail price</th><td data-v="price"><?= e($m($calc['price'])) ?></td></tr>
 				</tbody>
 			</table>
@@ -350,6 +351,14 @@ $prodStale = $prod && $prodIn['key'] !== $d['production_key'];
 					</span>
 					<small class="hint" id="markup-floor">Floor <?= e(Presales::pct($markupFloor)) ?> (Rates page).</small>
 				</div>
+				<label>Discount off the price ($)
+					<input type="text" name="discount_amount" value="<?= e($d['discount_amount'] !== null && (float) $d['discount_amount'] > 0 ? rtrim(rtrim(number_format((float) $d['discount_amount'], 2, '.', ''), '0'), '.') : '') ?>" inputmode="decimal" autocomplete="off">
+					<small class="hint">Our own discount, such as a family discount: it lowers the price, commission and margin. A finance program's discount is an incentive instead.</small>
+				</label>
+				<label>Discount name
+					<input type="text" name="discount_label" value="<?= e((string) ($d['discount_label'] ?? '')) ?>" maxlength="60" placeholder="e.g. Family discount">
+					<small class="hint">Shown to the customer under the price.</small>
+				</label>
 				<?php if ($calc['plan'] !== null): ?>
 				<div class="checkfield">
 					<span class="field-label">Commission</span>

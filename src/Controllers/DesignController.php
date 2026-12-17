@@ -125,6 +125,9 @@ final class DesignController
 			if ((string) $d['install_type'] !== (string) $f['install_type']) {
 				$changes[] = 'install type ' . Projects::installLabel($d['install_type'], 'not set') . ' to ' . Projects::installLabel($f['install_type'], 'not set');
 			}
+			if ((float) ($d['discount_amount'] ?? 0) !== (float) ($f['discount_amount'] ?? 0) || (string) ($d['discount_label'] ?? '') !== (string) ($f['discount_label'] ?? '')) {
+				$changes[] = 'discount ' . ($f['discount_amount'] ? Presales::money((float) $f['discount_amount']) . ($f['discount_label'] ? ' (' . $f['discount_label'] . ')' : '') : 'removed');
+			}
 			if ((int) $d['guarantee_on'] !== (int) $f['guarantee_on']) {
 				$changes[] = 'production guarantee ' . ($f['guarantee_on'] ? 'turned on' : 'turned off');
 			}
@@ -341,6 +344,7 @@ final class DesignController
 				'commissionable' => $m($c['commissionable']),
 				'extras_total' => $m($c['extras_total']),
 				'rounding' => $m($c['rounding']),
+				'discount' => $c['discount'] > 0 ? '-' . $m($c['discount']) : $m(0),
 				'gross_margin' => $m($c['gross_margin']),
 				'gross_margin_pct' => $c['gross_margin_pct'] === null ? '-' : Presales::pct($c['gross_margin_pct']),
 				'margin_if_unused_pct' => $c['margin_if_unused_pct'] === null ? '-' : Presales::pct($c['margin_if_unused_pct']),

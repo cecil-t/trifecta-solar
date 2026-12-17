@@ -245,6 +245,13 @@ final class Designs
 		$markup = $num($post['markup'] ?? '', 'Markup');
 		$slip('markup', $markup, 'Markup');
 		$f['markup'] = ($markup ?? 0) / 100;
+		// The company's own discount off the price (not a program's: those are incentives)
+		$discount = $num($post['discount_amount'] ?? '', 'Discount');
+		if ($discount !== null && $discount < 0) {
+			throw new \InvalidArgumentException('Enter the discount as a positive dollar amount.');
+		}
+		$f['discount_amount'] = $discount ?: null;
+		$f['discount_label'] = $f['discount_amount'] ? (mb_substr(trim((string) ($post['discount_label'] ?? '')), 0, 60) ?: null) : null;
 		$floor = Presales::num('markup_floor');
 		if ($strict && $f['markup'] < $floor - 0.0000001) {
 			throw new \InvalidArgumentException('Markup can\'t go below ' . Presales::pct($floor) . ', the floor on the Rates page.');
