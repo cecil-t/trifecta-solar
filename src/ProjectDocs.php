@@ -176,6 +176,7 @@ final class ProjectDocs
 			$i = (int) ($d['index'] ?? -1);
 			if ($i >= 0 && $i < count($items) && !isset($docs[$i])) {
 				$docs[$i] = self::clean($d, $steps, $planFiles, $items[$i]);
+				$docs[$i]['others'] = $docs[$i]['about'] === 'yes' ? [] : self::otherProjects((int) $p['id'], $docs[$i]['names_seen'], $docs[$i]['address_seen']);
 			}
 		}
 		return ['ok' => true, 'documents' => $docs, 'cost' => (float) $r['cost']];
@@ -232,7 +233,8 @@ final class ProjectDocs
 			. 'References: a permit number, work order number or similar, on the task that lists a reference label (usually the parent task, such as Building permit). '
 			. 'Notes: a short note for a step, a few words up to about 100 characters (a permit expiry, an inspector\'s name, a fee, a tracking or PO number); never a paragraph, that belongs in the comment. Only add a note with something worth knowing that the step\'s dates and reference don\'t already say, and nothing the step\'s current note already says. '
 			. 'Never touch payment steps. Prefer the most specific step (a sub-step over its task). '
-			. 'about_this_project: no or unsure when the customer name, address or job in the document does not match the project; say why in mismatch_reason. '
+			. 'about_this_project: yes only when the names and address in the document match the project. Small differences are common and still count as a discrepancy to flag (another person in the household, such as Wayne Martin on a utility bill for a project under Nora Martin; an adjacent or slightly different house number; a different spelling): answer unsure and say exactly what differs in mismatch_reason. Answer no when it is plainly another customer or site. '
+			. 'names_seen and address_seen: the customer or account names and the site or service address the document shows, as written (empty when it shows none). '
 			. 'supersedes: for a planset or engineering letter, the IDs of files now in the Plan Set folder that this new one replaces (an older revision of the same document); otherwise empty. '
 			. 'comment: one to three plain sentences for the project log: what arrived and anything with a date or a deadline (expiry, a form to sign, a fee to pay, a resubmittal). Use regular hyphens, never em dashes. '
 			. 'customer_action: what the customer must do, if the document asks something of them; else empty. Dates are YYYY-MM-DD.';
@@ -284,6 +286,8 @@ final class ProjectDocs
 			'document_date' => ['type' => 'string'],
 			'about_this_project' => ['type' => 'string', 'enum' => ['yes', 'no', 'unsure']],
 			'mismatch_reason' => ['type' => 'string'],
+			'names_seen' => ['type' => 'string'],
+			'address_seen' => ['type' => 'string'],
 			'photo_stage' => ['type' => 'string', 'enum' => ['not_a_photo', 'pre_install', 'in_progress', 'finished']],
 			'steps_done' => ['type' => 'array', 'items' => $step],
 			'targets' => ['type' => 'array', 'items' => $step],
@@ -346,6 +350,8 @@ final class ProjectDocs
 			'document_date' => $date($d['document_date'] ?? ''),
 			'about' => in_array($d['about_this_project'] ?? '', ['yes', 'no', 'unsure'], true) ? $d['about_this_project'] : 'unsure',
 			'mismatch' => $text($d['mismatch_reason'] ?? '', 300),
+			'names_seen' => $text($d['names_seen'] ?? '', 200),
+			'address_seen' => $text($d['address_seen'] ?? '', 200),
 			'photo_stage' => (string) ($d['photo_stage'] ?? 'not_a_photo'),
 			'done' => $changes((array) ($d['steps_done'] ?? []), 'done_date'),
 			'targets' => $changes((array) ($d['targets'] ?? []), 'target_date'),
@@ -356,6 +362,58 @@ final class ProjectDocs
 			'comment' => $text($d['comment'] ?? '', 1000),
 			'customer_action' => $text($d['customer_action'] ?? '', 400),
 		];
+	}
+
+	/**
+	 * Other projects the document may belong to, from the names and address it shows: the same
+	 * street address first, then the same last name in the same town or on the same street.
+	 * Up to three; shown on the card so the person can check, never acted on.
+	 * @return list<array{id:int, number:string, name:string, street:string, why:string}>
+	 */
+	public static function otherProjects(int $projectId, string $names, string $address): array
+	{
+		$addr = $address !== '' ? Address::parse($address) : ['street' => '', 'city' => ''];
+		$streetKey = MonitorTicket::streetKey(Address::street($addr['street']));
+		$streetName = $streetKey !== '' ? (string) preg_replace('/^\d+[a-z]?\s+/', '', $streetKey) : '';
+		$city = strtolower(trim($addr['city']));
+		$surnames = [];
+		foreach (preg_split('/\s*(?:,|;|&|\band\b|\bor\b)\s*/i', $names) ?: [] as $n) {
+			$words = explode(' ', MonitorTicket::nameKey($n));
+			$last = (string) end($words);
+			if (strlen($last) >= 3) {
+				$surnames[$last] = true;
+			}
+		}
+		if ($streetKey === '' && !$surnames) {
+			return [];
+		}
+		$hits = [];
+		foreach (Db::all('SELECT p.id, p.project_number, p.name, p.site_street, p.site_city, c.name AS customer_name FROM projects p LEFT JOIN organizations c ON c.id = p.customer_id WHERE p.id <> ?', [$projectId]) as $o) {
+			$oKey = MonitorTicket::streetKey((string) $o['site_street']);
+			$oNames = MonitorTicket::nameKey($o['name'] . ' ' . ($o['customer_name'] ?? ''));
+			$sameName = false;
+			foreach (array_keys($surnames) as $sn) {
+				if (preg_match('/\b' . preg_quote($sn, '/') . '\b/', $oNames)) {
+					$sameName = true;
+				}
+			}
+			$sameTown = $city !== '' && $city === strtolower(trim((string) $o['site_city']));
+			$sameStreetName = $streetName !== '' && $oKey !== '' && preg_replace('/^\d+[a-z]?\s+/', '', $oKey) === $streetName;
+			$why = match (true) {
+				$streetKey !== '' && $oKey === $streetKey => ['the same address', 0],
+				$sameName && $sameStreetName => ['the same name on the same road', 1],
+				$sameName && $sameTown => ['the same name in the same town', 2],
+				default => null,
+			};
+			if ($why) {
+				$hits[] = ['id' => (int) $o['id'], 'number' => (string) $o['project_number'], 'name' => (string) $o['name'], 'street' => (string) $o['site_street'], 'why' => $why[0], 'rank' => $why[1]];
+			}
+		}
+		usort($hits, static fn ($a, $b) => $a['rank'] <=> $b['rank']);
+		return array_map(static function (array $h): array {
+			unset($h['rank']);
+			return $h;
+		}, array_slice($hits, 0, 3));
 	}
 
 	/** The project's steps Claude may change: every step outside Payments. @return list<array> */

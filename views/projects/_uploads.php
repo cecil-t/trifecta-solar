@@ -48,6 +48,10 @@ $refLabels = $uploads ? array_column(ProjectDocs::steps($pid), 'ref_label', 'id'
 	<?php foreach ($uploads as $u): $s = $u['s']; $type = $s['type'] ?? 'other'; ?>
 		<form method="post" action="/projects/<?= $pid ?>/uploads/<?= (int) $u['id'] ?>" class="upload-review" data-busy="Applying..." id="upload-<?= (int) $u['id'] ?>">
 			<?= Csrf::field() ?>
+			<?php if ($u['drive_file_id']): ?>
+				<a href="<?= e(GoogleDrive::fileUrl((string) $u['drive_file_id'])) ?>" target="_blank" rel="noopener" class="upload-thumb" title="Open in Google Drive"><img src="/projects/<?= $pid ?>/uploads/<?= (int) $u['id'] ?>/thumb" alt="Preview of <?= e($u['file_name']) ?>" loading="lazy"></a>
+			<?php endif; ?>
+			<div class="upload-review-main">
 			<div class="upload-review-head">
 				<?php if ($u['drive_file_id']): ?>
 					<a href="<?= e(GoogleDrive::fileUrl((string) $u['drive_file_id'])) ?>" target="_blank" rel="noopener" class="upload-file"><?= e($u['file_name']) ?> &#8599;</a>
@@ -60,7 +64,15 @@ $refLabels = $uploads ? array_column(ProjectDocs::steps($pid), 'ref_label', 'id'
 			<?php if ($u['error']): ?><p class="text-orange small"><?= e(rtrim((string) $u['error'], '.')) ?>. Pick what it is and Apply to file it.</p><?php endif; ?>
 			<?php if ($s && $s['title'] !== ''): ?><p class="upload-title"><?= e($s['title']) ?><?= $s['document_date'] ? ' <span class="muted">(' . e(fmt_date($s['document_date'])) . ')</span>' : '' ?></p><?php endif; ?>
 			<?php if ($s && $s['about'] !== 'yes'): ?>
-				<p class="upload-warn"><strong><?= $s['about'] === 'no' ? 'This may not be this project.' : 'Check this is the right project.' ?></strong> <?= e($s['mismatch']) ?></p>
+				<div class="upload-warn">
+					<p><strong><?= $s['about'] === 'no' ? 'This may not be this project.' : 'Check this is the right project.' ?></strong> <?= e($s['mismatch']) ?></p>
+					<?php if (($s['names_seen'] ?? '') !== '' || ($s['address_seen'] ?? '') !== ''): ?>
+						<p class="small">The document shows: <?= e(implode('; ', array_filter([$s['names_seen'] ?? '', $s['address_seen'] ?? '']))) ?></p>
+					<?php endif; ?>
+					<?php foreach ((array) ($s['others'] ?? []) as $o): ?>
+						<p class="small">This looks like <a href="/projects/<?= (int) $o['id'] ?>"><?= e(trim($o['number'] . ' ' . $o['name'] . ($o['street'] !== '' ? ' - ' . $o['street'] : ''))) ?></a> (<?= e($o['why']) ?>).</p>
+					<?php endforeach; ?>
+				</div>
 			<?php endif; ?>
 
 			<label class="upload-type">What it is
@@ -99,6 +111,7 @@ $refLabels = $uploads ? array_column(ProjectDocs::steps($pid), 'ref_label', 'id'
 			<div class="btn-row">
 				<button class="btn btn-primary btn-small" name="action" value="apply">Apply</button>
 				<button class="btn btn-ghost btn-small" name="action" value="discard" data-confirm="Discard this review? The file stays in the project folder, unfiled, and nothing else changes.">Discard</button>
+			</div>
 			</div>
 		</form>
 	<?php endforeach; ?>

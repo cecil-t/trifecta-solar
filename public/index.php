@@ -188,6 +188,7 @@ $r->post('/projects/{id}/tasks/{taskId}/duplicate', [ProjectController::class, '
 $r->post('/projects/{id}/tasks/{taskId}/delete', [ProjectController::class, 'deleteTask']);
 $r->post('/projects/{id}/uploads', [App\Controllers\ProjectDocsController::class, 'upload']);
 $r->post('/projects/{id}/uploads/{uploadId}', [App\Controllers\ProjectDocsController::class, 'resolve']);
+$r->get('/projects/{id}/uploads/{uploadId}/thumb', [App\Controllers\ProjectDocsController::class, 'thumb']);
 
 // Comments on any log
 $r->get('/service', [ServiceController::class, 'index']);

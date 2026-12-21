@@ -271,7 +271,7 @@ final class MonitorTicket
 	}
 
 	/** "123 N. Main Street, Apt 2" and "123 North Main St" both become "123 n main st". */
-	private static function streetKey(string $street): string
+	public static function streetKey(string $street): string
 	{
 		$street = strtolower(preg_replace('/[,#].*$/', '', $street));
 		$words = preg_split('/[^a-z0-9]+/', $street, -1, PREG_SPLIT_NO_EMPTY);
@@ -282,7 +282,7 @@ final class MonitorTicket
 	}
 
 	/** "The Smith Residence (11.4 kW)" and "Smith Residence" both become "smith". */
-	private static function nameKey(string $name): string
+	public static function nameKey(string $name): string
 	{
 		$words = preg_split('/[^a-z0-9]+/', strtolower($name), -1, PREG_SPLIT_NO_EMPTY);
 		$words = array_filter($words, static fn (string $w): bool => !in_array($w, self::NAME_NOISE, true) && !preg_match('/^\d+(\.\d+)?(kw|kwdc)?$/', $w));

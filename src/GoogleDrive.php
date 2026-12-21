@@ -111,6 +111,41 @@ final class GoogleDrive
 		return $r['ok'] ? ['ok' => true, 'files' => (array) ($r['json']['files'] ?? [])] : $r;
 	}
 
+	/**
+	 * A small preview image of a file that Drive has made one for (PDFs and photos), fetched with
+	 * the service account's sign-in. Drive takes a little while after an upload to make it.
+	 * @return array{ok:bool, bytes?:string, type?:string, error?:string}
+	 */
+	public static function thumbnail(string $id, int $size = 400): array
+	{
+		$r = self::call('GET', '/files/' . rawurlencode($id), ['fields' => 'thumbnailLink,hasThumbnail']);
+		$link = (string) ($r['json']['thumbnailLink'] ?? '');
+		if (!$r['ok'] || $link === '') {
+			return ['ok' => false, 'error' => $r['error'] ?? 'No preview yet.'];
+		}
+		$link = (string) preg_replace('/=s\d+$/', '=s' . $size, $link);
+		$token = self::token();
+		if (!$token['ok']) {
+			return ['ok' => false, 'error' => $token['error']];
+		}
+		$img = Http::request('GET', $link, ['Authorization: Bearer ' . $token['token'], 'Accept: image/*'], '', 20);
+		// The link may redirect: the last response's status and type are the ones that count
+		$type = '';
+		$status = 0;
+		foreach ($img['headers'] as $h) {
+			if (preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) {
+				$status = (int) $m[1];
+				$type = '';
+			} elseif (preg_match('/^Content-Type:\s*(image\/[\w.+-]+)/i', $h, $m)) {
+				$type = strtolower($m[1]);
+			}
+		}
+		if ($status !== 200 || $type === '' || $img['body'] === '') {
+			return ['ok' => false, 'error' => 'No preview yet.'];
+		}
+		return ['ok' => true, 'bytes' => $img['body'], 'type' => $type];
+	}
+
 	public static function fileUrl(string $id): string
 	{
 		return 'https://drive.google.com/file/d/' . rawurlencode($id) . '/view';
