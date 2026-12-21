@@ -40,6 +40,29 @@ final class Eml
 		return $out;
 	}
 
+	/** The email as a printable HTML page (for a PDF copy): headers, the text, the attachment names. */
+	public static function toHtml(array $m): string
+	{
+		$rows = '';
+		foreach (['From' => 'from', 'To' => 'to', 'Cc' => 'cc', 'Date' => 'date', 'Subject' => 'subject'] as $label => $k) {
+			if (trim((string) $m[$k]) !== '') {
+				$rows .= '<tr><th>' . $label . '</th><td>' . e((string) $m[$k]) . '</td></tr>';
+			}
+		}
+		$names = array_map(static fn ($a) => e($a['name']), $m['attachments']);
+		if ($names) {
+			$rows .= '<tr><th>Attachments</th><td>' . implode(', ', $names) . ' <span class="muted">(filed separately)</span></td></tr>';
+		}
+		return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>' . e((string) $m['subject']) . '</title><style>'
+			. '@page { size: letter; margin: 0.75in; @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt sans-serif; color: #777; } }'
+			. 'body { font: 10.5pt/1.45 "DejaVu Sans", "Liberation Sans", sans-serif; color: #222; }'
+			. 'h1 { font-size: 14pt; margin: 0 0 10pt; } table { border-collapse: collapse; width: 100%; margin-bottom: 14pt; }'
+			. 'th { text-align: left; vertical-align: top; width: 1in; color: #555; font-weight: 600; padding: 2pt 8pt 2pt 0; } td { padding: 2pt 0; }'
+			. 'table { border-bottom: 1px solid #ccc; } .body { white-space: pre-wrap; overflow-wrap: anywhere; } .muted { color: #777; }'
+			. '</style></head><body><h1>' . e((string) ($m['subject'] !== '' ? $m['subject'] : 'Email')) . '</h1><table>' . $rows . '</table>'
+			. '<div class="body">' . e((string) $m['text']) . '</div></body></html>';
+	}
+
 	/** One part: text bodies are collected, other parts with a file name (or a non-text type) are attachments. */
 	private static function walk(array $headers, string $body, array &$out, int $depth): void
 	{

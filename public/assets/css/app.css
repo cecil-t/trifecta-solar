@@ -2448,3 +2448,4 @@ label.radio-line input { width: 1rem; margin: 0 .55rem 0 0; vertical-align: -.1r
 .upload-change input[type=date], .upload-change input[type=text] { width: auto; }
 .upload-why { flex-basis: 100%; padding-left: 1.6rem; }
 .upload-comment textarea { width: 100%; }
+.upload-change input.upload-note-input { flex: 1 1 18rem; max-width: 30rem; }
