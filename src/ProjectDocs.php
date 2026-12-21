@@ -231,12 +231,12 @@ final class ProjectDocs
 			. 'Targets: a future date the document sets for a step (an inspection or meter swap scheduled, an expected delivery or ETA). '
 			. 'Materials steps also have an ordered date: an order confirmation sets ordered; done on a materials step means received (a delivery or packing slip). '
 			. 'References: a permit number, work order number or similar, on the task that lists a reference label (usually the parent task, such as Building permit). '
-			. 'Notes: a short note for a step, a few words up to about 100 characters (a permit expiry, an inspector\'s name, a fee, a tracking or PO number); never a paragraph, that belongs in the comment. Only add a note with something worth knowing that the step\'s dates and reference don\'t already say, and nothing the step\'s current note already says. '
+			. 'Notes: tight, a few words, ideally under 60 characters and never over 100 (Expires 06/18/2027, PO 55123, Inspector J. Doe); never a sentence or paragraph, that belongs in the comment. Only add a note with something worth knowing that the step\'s dates and reference don\'t already say, and nothing the step\'s current note already says. '
 			. 'Never touch payment steps. Prefer the most specific step (a sub-step over its task). '
 			. 'about_this_project: yes only when the names and address in the document match the project. Small differences are common and still count as a discrepancy to flag (another person in the household, such as Wayne Martin on a utility bill for a project under Nora Martin; an adjacent or slightly different house number; a different spelling): answer unsure and say exactly what differs in mismatch_reason. Answer no when it is plainly another customer or site. '
 			. 'names_seen and address_seen: the customer or account names and the site or service address the document shows, as written (empty when it shows none). '
 			. 'supersedes: for a planset or engineering letter, the IDs of files now in the Plan Set folder that this new one replaces (an older revision of the same document); otherwise empty. '
-			. 'comment: two to four plain sentences for the project log, written so someone who never opens the file knows what it says: who it is from and what it is; the specifics that matter (numbers, amounts, account or work order numbers, approved or required system size, conditions, what was found or failed); what it means for the project (what is now done, what is waiting and on whom); and anything with a date or deadline (an expiry, a form to sign, a fee to pay, a resubmittal). Facts from the document only, no filler. Use regular hyphens, never em dashes. '
+			. 'comment: up to about four lines (roughly 450 characters, fewer when the document is simple) for the project log, written so someone who never opens the file knows what it says: who it is from and what it is; the specifics that matter (numbers, amounts, account or work order numbers, approved or required system size, conditions, what was found or failed); what it means for the project (what is now done, what is waiting and on whom); and anything with a date or deadline (an expiry, a form to sign, a fee to pay, a resubmittal). Facts from the document only, no filler. Use regular hyphens, never em dashes. '
 			. 'customer_action: what the customer must do, if the document asks something of them; else empty. Dates are YYYY-MM-DD.';
 	}
 
@@ -359,7 +359,7 @@ final class ProjectDocs
 			'ordered' => $changes((array) ($d['ordered'] ?? []), 'ordered_date'),
 			'notes' => $changes((array) ($d['notes'] ?? []), 'note'),
 			'supersedes' => in_array($type, ['planset', 'engineering'], true) ? $super : [],
-			'comment' => $text($d['comment'] ?? '', 1000),
+			'comment' => $text($d['comment'] ?? '', 600),
 			'customer_action' => $text($d['customer_action'] ?? '', 400),
 		];
 	}
