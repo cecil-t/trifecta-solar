@@ -236,7 +236,7 @@ final class ProjectDocs
 			. 'about_this_project: yes only when the names and address in the document match the project. Small differences are common and still count as a discrepancy to flag (another person in the household, such as Wayne Martin on a utility bill for a project under Nora Martin; an adjacent or slightly different house number; a different spelling): answer unsure and say exactly what differs in mismatch_reason. Answer no when it is plainly another customer or site. '
 			. 'names_seen and address_seen: the customer or account names and the site or service address the document shows, as written (empty when it shows none). '
 			. 'supersedes: for a planset or engineering letter, the IDs of files now in the Plan Set folder that this new one replaces (an older revision of the same document); otherwise empty. '
-			. 'comment: one to three plain sentences for the project log: what arrived and anything with a date or a deadline (expiry, a form to sign, a fee to pay, a resubmittal). Use regular hyphens, never em dashes. '
+			. 'comment: two to four plain sentences for the project log, written so someone who never opens the file knows what it says: who it is from and what it is; the specifics that matter (numbers, amounts, account or work order numbers, approved or required system size, conditions, what was found or failed); what it means for the project (what is now done, what is waiting and on whom); and anything with a date or deadline (an expiry, a form to sign, a fee to pay, a resubmittal). Facts from the document only, no filler. Use regular hyphens, never em dashes. '
 			. 'customer_action: what the customer must do, if the document asks something of them; else empty. Dates are YYYY-MM-DD.';
 	}
 
