@@ -255,6 +255,7 @@ final class ProjectDocs
 			. 'Targets: a future date the document sets for a step (an inspection or meter swap scheduled, an expected delivery or ETA). '
 			. 'Materials steps also have an ordered date: an order confirmation sets ordered; done on a materials step means received (a delivery or packing slip). '
 			. 'References: a permit number, work order number or similar, on the task that lists a reference label (usually the parent task, such as Building permit). '
+			. 'Needed: some tasks ask whether they are needed at all (needed? in the list). Answer yes or no only when the document settles it, such as a utility letter saying no service upgrade or reinforcement is required (Utility upgrade: no) or that one is required (yes). '
 			. 'Notes: tight, a few words, ideally under 60 characters and never over 100 (Expires 06/18/2027, PO 55123, Inspector J. Doe); never a sentence or paragraph, that belongs in the comment. Only add a note with something worth knowing that the step\'s dates and reference don\'t already say, and nothing the step\'s current note already says. '
 			. 'Never touch payment steps. Prefer the most specific step (a sub-step over its task). '
 			. 'about_this_project: yes only when the names and address in the document match the project. Small differences are common and still count as a discrepancy to flag (another person in the household, such as Wayne Martin on a utility bill for a project under Nora Martin; an adjacent or slightly different house number; a different spelling): answer unsure and say exactly what differs in mismatch_reason. Answer no when it is plainly another customer or site. '
@@ -276,13 +277,14 @@ final class ProjectDocs
 			'Utility: ' . ($p['utility_name'] ?? 'not set') . '; township: ' . ($p['municipality_name'] ?? $p['geo_muni'] ?? 'not set'),
 			'Phase: ' . (Tasks::PHASE_LABELS[$phase] ?? $phase),
 			'',
-			'Steps (id, step, done date, target date, ordered date for materials, reference label and value, note):',
+			'Steps (id, step, done date, target date, ordered date for materials, reference label and value, note, and for tasks that ask it, whether the task is needed):',
 		];
 		foreach ($steps as $s) {
 			$lines[] = $s['id'] . ' | ' . $s['label'] . ' | done ' . ($s['done_date'] ?: '-') . ' | target ' . ($s['target_date'] ?: '-')
 				. ($s['orders'] ? ' | ordered ' . ($s['ordered_date'] ?: '-') : '')
 				. ($s['ref_label'] ? ' | ' . $s['ref_label'] . ' ' . ($s['reference'] ?: '-') : '')
-				. ' | note ' . ($s['note'] !== null && $s['note'] !== '' ? '"' . $s['note'] . '"' : '-');
+				. ' | note ' . ($s['note'] !== null && $s['note'] !== '' ? '"' . $s['note'] . '"' : '-')
+				. ($s['question'] ? ' | needed? ' . match ((string) $s['needed']) { '1' => 'yes', '0' => 'no', default => 'not answered' } : '');
 		}
 		$lines[] = '';
 		$lines[] = $planFiles ? 'Files now in the Plan Set folder (id, name, modified):' : 'The Plan Set folder has no files now.';
@@ -318,6 +320,8 @@ final class ProjectDocs
 			'targets' => ['type' => 'array', 'items' => $step],
 			'references' => ['type' => 'array', 'items' => $ref],
 			'ordered' => ['type' => 'array', 'items' => $step],
+			'needed' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['task_id' => ['type' => 'integer'], 'answer' => ['type' => 'string', 'enum' => ['yes', 'no']], 'why' => ['type' => 'string']],
+				'required' => ['task_id', 'answer', 'why'], 'additionalProperties' => false]],
 			'notes' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['task_id' => ['type' => 'integer'], 'note' => ['type' => 'string']],
 				'required' => ['task_id', 'note'], 'additionalProperties' => false]],
 			'supersedes' => ['type' => 'array', 'items' => ['type' => 'string']],
@@ -345,8 +349,12 @@ final class ProjectDocs
 				$value = match ($field) {
 					'reference' => $text($c['value'] ?? '', 100),
 					'note' => $text($c['note'] ?? '', 160),
+					'needed' => match ($c['answer'] ?? '') { 'yes' => '1', 'no' => '0', default => null },
 					default => $date($c['date'] ?? ''),
 				};
+				if ($field === 'needed' && (!$s || !$s['question'])) {
+					continue;
+				}
 				if (!$s || isset($out[$s['id']]) || ($field === 'reference' && (!$s['ref_label'] || $value === ''))
 					|| ($field === 'ordered_date' && !$s['orders']) || ($field === 'note' && ($value === '' || ($s['note'] && mb_stripos((string) $s['note'], $value) !== false)))) {
 					continue;
@@ -357,7 +365,10 @@ final class ProjectDocs
 				if ($value === null || (string) $s[$field] === $value) {
 					continue;
 				}
-				$out[$s['id']] = ['task_id' => (int) $s['id'], 'label' => $s['label'], 'value' => $value, 'now' => $s[$field] ?: null, 'why' => $text($c['why'] ?? '', 300)];
+				if ($field !== 'needed' && (string) $s['needed'] === '0') {
+					continue; // nothing to set on a task answered Not needed
+				}
+				$out[$s['id']] = ['task_id' => (int) $s['id'], 'label' => $s['label'], 'value' => $value, 'now' => $field === 'needed' ? ($s['needed'] === null ? null : (string) $s['needed']) : ($s[$field] ?: null), 'why' => $text($c['why'] ?? '', 300)];
 			}
 			return array_values($out);
 		};
@@ -381,6 +392,7 @@ final class ProjectDocs
 			'done' => $changes((array) ($d['steps_done'] ?? []), 'done_date'),
 			'targets' => $changes((array) ($d['targets'] ?? []), 'target_date'),
 			'references' => $changes((array) ($d['references'] ?? []), 'reference'),
+			'needed' => $changes((array) ($d['needed'] ?? []), 'needed'),
 			'ordered' => $changes((array) ($d['ordered'] ?? []), 'ordered_date'),
 			'notes' => $changes((array) ($d['notes'] ?? []), 'note'),
 			'supersedes' => in_array($type, ['planset', 'engineering'], true) ? $super : [],
@@ -445,11 +457,13 @@ final class ProjectDocs
 	public static function steps(int $projectId): array
 	{
 		$rows = Db::all("SELECT t.*, pt.name AS parent_name FROM project_tasks t LEFT JOIN project_tasks pt ON pt.id = t.parent_id
-			WHERE t.project_id = ? AND t.phase <> 'payments' AND (t.needed IS NULL OR t.needed <> 0) AND t.action IS NULL
+			WHERE t.project_id = ? AND t.phase <> 'payments' AND t.action IS NULL AND (t.needed IS NULL OR t.needed <> 0 OR t.template_id IN (SELECT id FROM task_templates WHERE default_needed IS NULL))
 			ORDER BY t.phase = 'pre_install' DESC, t.phase = 'installation' DESC, COALESCE(pt.sort_order, t.sort_order), t.parent_id IS NOT NULL, t.sort_order", [$projectId]);
+		$questions = array_flip(array_map('intval', array_column(Db::all('SELECT id FROM task_templates WHERE default_needed IS NULL'), 'id')));
 		foreach ($rows as &$r) {
 			$r['label'] = $r['parent_name'] ? $r['parent_name'] . ' › ' . $r['name'] : $r['name'];
 			$r['orders'] = $r['parent_name'] !== null && Tasks::tracksOrders((string) $r['parent_name']);
+			$r['question'] = $r['template_id'] !== null && isset($questions[(int) $r['template_id']]);
 		}
 		return $rows;
 	}
@@ -593,7 +607,7 @@ final class ProjectDocs
 		// 3. Steps, targets and references: only the checked ones, with the values as edited
 		$steps = array_column(self::steps($pid), null, 'id');
 		$changed = 0;
-		foreach (['done' => 'done_date', 'targets' => 'target_date', 'ordered' => 'ordered_date', 'references' => 'reference', 'notes' => 'note'] as $group => $field) {
+		foreach (['needed' => 'needed', 'done' => 'done_date', 'targets' => 'target_date', 'ordered' => 'ordered_date', 'references' => 'reference', 'notes' => 'note'] as $group => $field) {
 			foreach ((array) ($s[$group] ?? []) as $c) {
 				$tid = (int) $c['task_id'];
 				if (empty($post[$group][$tid]['on']) || !isset($steps[$tid])) {
@@ -603,6 +617,7 @@ final class ProjectDocs
 				$value = match ($field) {
 					'reference' => mb_substr($raw, 0, 100),
 					'note' => mb_substr($raw, 0, 300),
+					'needed' => match ($raw) { '1' => 1, '0' => 0, default => null },
 					default => Projects::parseDate($raw),
 				};
 				if ($value === null || $value === '') {
@@ -617,9 +632,10 @@ final class ProjectDocs
 				}
 				Db::update('project_tasks', $tid, [$field => $value, 'updated_at' => now_utc()]
 					+ ($field === 'note' ? ['note_updated_by' => Auth::id(), 'note_updated_at' => now_utc()] : []));
-				$label = ['done_date' => 'done date', 'target_date' => 'target date', 'ordered_date' => 'ordered date', 'reference' => $t['ref_label'] ?: 'reference', 'note' => 'note'][$field];
+				$label = ['needed' => 'needed', 'done_date' => 'done date', 'target_date' => 'target date', 'ordered_date' => 'ordered date', 'reference' => $t['ref_label'] ?: 'reference', 'note' => 'note'][$field];
 				Activity::changes('project', $pid, [$field => $t[$field]], [$field => $value], [$field => $t['label'] . ': ' . $label],
-					['done_date' => static fn ($v) => fmt_date($v), 'target_date' => static fn ($v) => fmt_date($v), 'ordered_date' => static fn ($v) => fmt_date($v)]);
+					['done_date' => static fn ($v) => fmt_date($v), 'target_date' => static fn ($v) => fmt_date($v), 'ordered_date' => static fn ($v) => fmt_date($v),
+						'needed' => static fn ($v) => $v === null ? '' : ((int) $v ? 'Yes' : 'No')]);
 				$changed++;
 			}
 		}

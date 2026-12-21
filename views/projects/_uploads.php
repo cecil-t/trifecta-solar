@@ -87,17 +87,22 @@ $refLabels = $uploads ? array_column(ProjectDocs::steps($pid), 'ref_label', 'id'
 				<?php foreach ($s['supersedes'] as $fid => $fname): ?>
 					<label class="boxwrap upload-change"><input type="checkbox" name="supersede[]" value="<?= e((string) $fid) ?>" checked> Move the older <strong><?= e($fname) ?></strong> into Plan Set / Old</label>
 				<?php endforeach; ?>
-				<?php foreach (['done' => ['Mark done', 'date'], 'ordered' => ['Ordered', 'date'], 'targets' => ['Target date', 'date'], 'references' => ['Set', 'text'], 'notes' => ['Note', 'note']] as $group => [$verb, $input]): ?>
+				<?php foreach (['needed' => ['Needed?', 'yesno'], 'done' => ['Mark done', 'date'], 'ordered' => ['Ordered', 'date'], 'targets' => ['Target date', 'date'], 'references' => ['Set', 'text'], 'notes' => ['Note', 'note']] as $group => [$verb, $input]): ?>
 					<?php foreach ((array) ($s[$group] ?? []) as $c): $tid = (int) $c['task_id']; $adds = $input === 'note' && $c['now'] !== null; ?>
 						<div class="upload-change">
-							<label class="boxwrap"><input type="checkbox" name="<?= $group ?>[<?= $tid ?>][on]" value="1"<?= $c['now'] === null || $adds ? ' checked' : '' ?>> <?= e($verb) ?>: <strong><?= e($c['label']) ?></strong><?= $group === 'references' ? ' ' . e((string) ($refLabels[$tid] ?? '')) : '' ?></label>
-							<?php if ($input === 'date'): ?>
+							<label class="boxwrap"><input type="checkbox" name="<?= $group ?>[<?= $tid ?>][on]" value="1"<?= $c['now'] === null || $adds ? ' checked' : '' ?>> <?php if ($input === 'yesno'): ?><strong><?= e($c['label']) ?></strong> needed?<?php else: ?><?= e($verb) ?>: <strong><?= e($c['label']) ?></strong><?php endif; ?><?= $group === 'references' ? ' ' . e((string) ($refLabels[$tid] ?? '')) : '' ?></label>
+							<?php if ($input === 'yesno'): ?>
+								<select name="<?= $group ?>[<?= $tid ?>][value]" aria-label="<?= e($verb . ' ' . $c['label']) ?>">
+									<option value="1"<?= $c['value'] === '1' ? ' selected' : '' ?>>Yes</option>
+									<option value="0"<?= $c['value'] === '0' ? ' selected' : '' ?>>No</option>
+								</select>
+							<?php elseif ($input === 'date'): ?>
 								<input type="date" name="<?= $group ?>[<?= $tid ?>][value]" value="<?= e($c['value']) ?>" aria-label="<?= e($verb . ': ' . $c['label']) ?>">
 							<?php else: ?>
 								<input type="text" name="<?= $group ?>[<?= $tid ?>][value]" value="<?= e($c['value']) ?>" maxlength="<?= $input === 'note' ? 160 : 100 ?>"<?= $input === 'note' ? ' class="upload-note-input"' : '' ?> aria-label="<?= e($verb . ': ' . $c['label']) ?>">
 							<?php endif; ?>
 							<?php if ($adds): ?><span class="chip">Adds to: <?= e($c['now']) ?></span>
-							<?php elseif ($c['now'] !== null): ?><span class="chip chip-orange">Replaces <?= e($input === 'date' ? fmt_date($c['now']) : $c['now']) ?></span><?php endif; ?>
+							<?php elseif ($c['now'] !== null): ?><span class="chip chip-orange">Replaces <?= e(match ($input) { 'date' => fmt_date($c['now']), 'yesno' => ((string) $c['now'] === '1' ? 'Yes' : 'No'), default => $c['now'] }) ?></span><?php endif; ?>
 							<?php if ($c['why'] !== ''): ?><span class="muted small upload-why"><?= e($c['why']) ?></span><?php endif; ?>
 						</div>
 					<?php endforeach; ?>

@@ -2455,7 +2455,7 @@ label.radio-line input { width: 1rem; margin: 0 .55rem 0 0; vertical-align: -.1r
 .upload-customer { margin: 0; padding: .45rem .7rem; border-radius: 8px; background: var(--green-50); }
 .upload-type { max-width: 34rem; }
 .upload-change { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; }
-.upload-change input[type=date], .upload-change input[type=text] { width: auto; }
+.upload-change input[type=date], .upload-change input[type=text], .upload-change select { width: auto; }
 .upload-why { flex-basis: 100%; padding-left: 1.6rem; }
 .upload-comment textarea { width: 100%; }
 .upload-change input.upload-note-input { flex: 1 1 18rem; max-width: 30rem; }
