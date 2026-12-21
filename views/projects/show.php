@@ -134,6 +134,8 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 	</div>
 </div>
 
+<?= App\View::partial('projects/_uploads', ['p' => $p, 'uploads' => $uploads]) ?>
+
 <section class="card notify-card" id="customer-updates" <?= $notices ? '' : 'hidden' ?>>
 	<div class="task-strip-head">
 		<h2>Notify customer</h2>
@@ -520,3 +522,4 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 
 <script src="<?= asset('assets/js/tasks.js') ?>"></script>
 <script src="<?= asset('assets/js/notes.js') ?>"></script>
+<script src="<?= asset('assets/js/drive-upload.js') ?>"></script>

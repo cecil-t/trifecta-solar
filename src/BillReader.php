@@ -177,7 +177,7 @@ final class BillReader
 	}
 
 	/** The photo as a JPEG (bytes starting FF D8), or an error message. */
-	private static function prepImage(string $bytes): string
+	public static function prepImage(string $bytes): string
 	{
 		$py = Pdf::python();
 		if (!is_executable($py)) {

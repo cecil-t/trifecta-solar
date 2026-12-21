@@ -643,6 +643,7 @@ final class ProjectController
 			'users' => Projects::users(),
 			'templateTasks' => $templateTasks,
 			'activity' => Activity::feed('project', $id, $commentsOnly),
+			'uploads' => \App\ProjectDocs::pending($id),
 			'lastComment' => Activity::latestComment('project', $id),
 			'updateClock' => CustomerNotices::clock($id),
 			'commentsOnly' => $commentsOnly,

@@ -1,0 +1,105 @@
+<?php
+use App\Csrf;
+use App\GoogleDrive;
+use App\ProjectDocs;
+
+/**
+ * Upload file and its review cards on the project page.
+ * @var array $p        the project
+ * @var array $uploads  ProjectDocs::pending
+ */
+$pid = (int) $p['id'];
+$ready = ProjectDocs::ready();
+$hasFolder = GoogleDrive::folderId((string) $p['drive_url']) !== null;
+$folderLabel = static function (string $type): string {
+	$key = ProjectDocs::TYPES[$type][1];
+	return match ($key) {
+		'root' => 'project folder',
+		'photos' => 'Pictures, WIP Photos or Completion Photos',
+		default => ProjectDocs::FOLDERS[$key],
+	};
+};
+$typeLabel = static fn (string $type): string => explode(':', ProjectDocs::TYPES[$type][0])[0];
+$refLabels = $uploads ? array_column(ProjectDocs::steps($pid), 'ref_label', 'id') : [];
+?>
+<?php if ($ready || $uploads || App\Auth::isAdmin()): ?>
+<section class="card uploads-card" id="uploads"<?= $ready && $hasFolder ? ' data-files-upload data-url="/projects/' . $pid . '/uploads" data-csrf="' . e(Csrf::token()) . '" data-reload="#uploads"' : '' ?>>
+	<div class="task-strip-head">
+		<h2>Upload file</h2>
+		<?php if ($uploads): ?><span class="chip chip-orange"><?= count($uploads) ?> to review</span><?php endif; ?>
+	</div>
+	<?php if (!$ready): ?>
+		<p class="muted small">Uploading here needs Google Drive and Claude connected (<a href="/admin/google-drive">About &gt; Google Drive</a>, <a href="/admin/ai-website">Website and AI</a>). Only admins see this note.</p>
+	<?php elseif (!$hasFolder): ?>
+		<p class="muted small">Add this project's Google Drive folder link on the <a href="/projects/<?= $pid ?>/edit">Edit</a> page to upload files here.</p>
+	<?php else: ?>
+		<div class="upload-row">
+			<label class="btn btn-primary files-pick">Upload file
+				<input type="file" class="visually-hidden" multiple accept="application/pdf,.pdf,image/*,.heic,.heif,.eml,message/rfc822" data-files-input>
+			</label>
+			<label class="upload-note"><span>Note for Claude <span class="muted">(optional)</span></span>
+				<input type="text" maxlength="500" data-files-note placeholder="e.g. Revised planset, or the customer's signed copy">
+			</label>
+		</div>
+		<ul class="plain small files-list" data-files-list aria-live="polite"></ul>
+		<p class="hint">A PDF, a photo, or an email saved from Gmail (More, then Download message). It goes into the project's Drive folder now; Claude reads it, and nothing else changes until you Apply below.</p>
+	<?php endif; ?>
+
+	<?php foreach ($uploads as $u): $s = $u['s']; $type = $s['type'] ?? 'other'; ?>
+		<form method="post" action="/projects/<?= $pid ?>/uploads/<?= (int) $u['id'] ?>" class="upload-review" data-busy="Applying..." id="upload-<?= (int) $u['id'] ?>">
+			<?= Csrf::field() ?>
+			<div class="upload-review-head">
+				<?php if ($u['drive_file_id']): ?>
+					<a href="<?= e(GoogleDrive::fileUrl((string) $u['drive_file_id'])) ?>" target="_blank" rel="noopener" class="upload-file"><?= e($u['file_name']) ?> &#8599;</a>
+				<?php else: ?>
+					<strong><?= e($u['file_name']) ?></strong>
+				<?php endif; ?>
+				<?php if ($u['source'] !== 'upload'): ?><span class="chip"><?= $u['source'] === 'email' ? 'Email' : 'Attachment' ?></span><?php endif; ?>
+				<span class="muted small"><?= e((string) ($u['user_name'] ?? '')) ?> &middot; <?= e(fmt_dt($u['created_at'])) ?></span>
+			</div>
+			<?php if ($u['error']): ?><p class="text-orange small"><?= e(rtrim((string) $u['error'], '.')) ?>. Pick what it is and Apply to file it.</p><?php endif; ?>
+			<?php if ($s && $s['title'] !== ''): ?><p class="upload-title"><?= e($s['title']) ?><?= $s['document_date'] ? ' <span class="muted">(' . e(fmt_date($s['document_date'])) . ')</span>' : '' ?></p><?php endif; ?>
+			<?php if ($s && $s['about'] !== 'yes'): ?>
+				<p class="upload-warn"><strong><?= $s['about'] === 'no' ? 'This may not be this project.' : 'Check this is the right project.' ?></strong> <?= e($s['mismatch']) ?></p>
+			<?php endif; ?>
+
+			<label class="upload-type">What it is
+				<select name="type">
+					<?php foreach (ProjectDocs::TYPES as $k => [$label]): ?>
+						<option value="<?= e($k) ?>"<?= $k === $type ? ' selected' : '' ?>><?= e($typeLabel($k)) ?> (to <?= e($folderLabel($k)) ?>)</option>
+					<?php endforeach; ?>
+				</select>
+			</label>
+
+			<?php if ($s): ?>
+				<?php foreach ($s['supersedes'] as $fid => $fname): ?>
+					<label class="boxwrap upload-change"><input type="checkbox" name="supersede[]" value="<?= e((string) $fid) ?>" checked> Move the older <strong><?= e($fname) ?></strong> into Plan Set / Old</label>
+				<?php endforeach; ?>
+				<?php foreach (['done' => ['Mark done', 'date'], 'targets' => ['Target date', 'date'], 'references' => ['Set', 'text']] as $group => [$verb, $input]): ?>
+					<?php foreach ($s[$group] as $c): $tid = (int) $c['task_id']; ?>
+						<div class="upload-change">
+							<label class="boxwrap"><input type="checkbox" name="<?= $group ?>[<?= $tid ?>][on]" value="1"<?= $c['now'] === null ? ' checked' : '' ?>> <?= e($verb) ?>: <strong><?= e($c['label']) ?></strong><?= $group === 'references' ? ' ' . e((string) ($refLabels[$tid] ?? '')) : '' ?></label>
+							<?php if ($input === 'date'): ?>
+								<input type="date" name="<?= $group ?>[<?= $tid ?>][value]" value="<?= e($c['value']) ?>" aria-label="<?= e($verb . ': ' . $c['label']) ?>">
+							<?php else: ?>
+								<input type="text" name="<?= $group ?>[<?= $tid ?>][value]" value="<?= e($c['value']) ?>" maxlength="100" aria-label="<?= e($verb . ': ' . $c['label']) ?>">
+							<?php endif; ?>
+							<?php if ($c['now'] !== null): ?><span class="chip chip-orange">Replaces <?= e($input === 'date' ? fmt_date($c['now']) : $c['now']) ?></span><?php endif; ?>
+							<?php if ($c['why'] !== ''): ?><span class="muted small upload-why"><?= e($c['why']) ?></span><?php endif; ?>
+						</div>
+					<?php endforeach; ?>
+				<?php endforeach; ?>
+				<?php if ($s['customer_action'] !== ''): ?><p class="upload-customer"><strong>Customer:</strong> <?= e($s['customer_action']) ?></p><?php endif; ?>
+			<?php endif; ?>
+
+			<label class="upload-comment">Comment for the project log
+				<textarea name="comment" rows="2" data-autogrow><?= e(trim(($s['comment'] ?? '') . (($s['customer_action'] ?? '') !== '' ? "\nCustomer to do: " . $s['customer_action'] : ''))) ?></textarea>
+			</label>
+			<div class="btn-row">
+				<button class="btn btn-primary btn-small" name="action" value="apply">Apply</button>
+				<button class="btn btn-ghost btn-small" name="action" value="discard" data-confirm="Discard this review? The file stays in the project folder, unfiled, and nothing else changes.">Discard</button>
+			</div>
+		</form>
+	<?php endforeach; ?>
+</section>
+<?php endif; ?>

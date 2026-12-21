@@ -166,7 +166,7 @@ foreach ($steps as $i => [, $done]) {
 </div>
 
 <?php if (\App\DriveFiles::uploadsReady()): ?>
-	<section class="card files-card" id="files" data-files-upload data-url="<?= $back ?>/files" data-csrf="<?= e(Csrf::token()) ?>">
+	<section class="card files-card" id="files" data-files-upload data-url="<?= $back ?>/files" data-done-url="<?= $back ?>/files/done" data-csrf="<?= e(Csrf::token()) ?>">
 		<div class="task-strip-head">
 			<h2>Photos and files</h2>
 			<?php if ($drive = safe_url($t['drive_url'])): ?>
@@ -307,4 +307,4 @@ foreach ($steps as $i => [, $done]) {
 </section>
 
 <script src="<?= asset('assets/js/service.js') ?>"></script>
-<script src="<?= asset('assets/js/service-files.js') ?>"></script>
+<script src="<?= asset('assets/js/drive-upload.js') ?>"></script>

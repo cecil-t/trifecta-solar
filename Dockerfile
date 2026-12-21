@@ -36,13 +36,15 @@ RUN apt-get update \
 # with Arial, Helvetica and Times). App\Pdf calls it. To upgrade: change the version, then rebuild.
 # The same venv carries pillow-heif, so the bill reader
 # (bin/image_prep.py) can turn iPhone HEIC photos into JPEG; WeasyPrint already brings Pillow.
+# And pypdf, so uploaded project documents send only their first pages to Claude (bin/pdf_head.py).
 ARG WEASYPRINT_VERSION=70.0
 ARG PILLOW_HEIF_VERSION=1.9.0
+ARG PYPDF_VERSION=7.4.2
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-liberation fonts-dejavu-core \
 	&& rm -rf /var/lib/apt/lists/* \
 	&& python3 -m venv /opt/pdf \
-	&& /opt/pdf/bin/pip install --no-cache-dir "weasyprint==${WEASYPRINT_VERSION}" "pillow-heif==${PILLOW_HEIF_VERSION}" \
+	&& /opt/pdf/bin/pip install --no-cache-dir "weasyprint==${WEASYPRINT_VERSION}" "pillow-heif==${PILLOW_HEIF_VERSION}" "pypdf==${PYPDF_VERSION}" \
 	&& /opt/pdf/bin/python -m weasyprint --version
 
 COPY docker/php.ini "$PHP_INI_DIR/conf.d/zz-trifecta.ini"

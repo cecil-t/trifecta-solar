@@ -186,6 +186,8 @@ $r->post('/projects/{id}/tasks/from-template', [ProjectController::class, 'addFr
 $r->post('/projects/{id}/tasks/{taskId}', [ProjectController::class, 'updateTask']);
 $r->post('/projects/{id}/tasks/{taskId}/duplicate', [ProjectController::class, 'duplicateTask']);
 $r->post('/projects/{id}/tasks/{taskId}/delete', [ProjectController::class, 'deleteTask']);
+$r->post('/projects/{id}/uploads', [App\Controllers\ProjectDocsController::class, 'upload']);
+$r->post('/projects/{id}/uploads/{uploadId}', [App\Controllers\ProjectDocsController::class, 'resolve']);
 
 // Comments on any log
 $r->get('/service', [ServiceController::class, 'index']);

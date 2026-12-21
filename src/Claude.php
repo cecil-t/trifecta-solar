@@ -11,7 +11,8 @@ namespace App;
  */
 final class Claude
 {
-	public const URL = 'https://api.anthropic.com/v1/messages';
+	/** The endpoint (a property, so a test can point it at a stand-in server). */
+	public static string $url = 'https://api.anthropic.com/v1/messages';
 	public const API_VERSION = '2026-10-21';
 	public const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
@@ -23,7 +24,7 @@ final class Claude
 	];
 
 	/** What each logged call was for. */
-	public const PURPOSES = ['bill' => 'Electric bill', 'bill_test' => 'Electric bill (test)', 'check' => 'Connection check'];
+	public const PURPOSES = ['bill' => 'Electric bill', 'bill_test' => 'Electric bill (test)', 'document' => 'Project document', 'check' => 'Connection check'];
 
 	public static function configured(): bool
 	{
@@ -61,7 +62,7 @@ final class Claude
 		if ($schema !== null) {
 			$body['output_config'] = ['format' => ['type' => 'json_schema', 'schema' => $schema]];
 		}
-		$r = Http::request('POST', self::URL, [
+		$r = Http::request('POST', self::$url, [
 			'Authorization: Bearer ' . Config::get('ANTHROPIC_API_KEY'),
 			'anthropic-version: ' . self::API_VERSION,
 			'Content-Type: application/json',

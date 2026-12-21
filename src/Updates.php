@@ -25,6 +25,7 @@ final class Updates
 		'nsrdb' => ['NSRDB typical-year weather', 'A newer typical year moves production estimates a little. Claude changes the dataset in the code (no rebuild); new weather files download as sites are run.'],
 		'weasyprint' => ['WeasyPrint', 'Makes the proposal PDFs. Claude updates WEASYPRINT_VERSION in the Dockerfile; you rebuild.'],
 		'pillow_heif' => ['pillow-heif', 'Turns iPhone HEIC photos into JPEG for the bill reader. Claude updates PILLOW_HEIF_VERSION in the Dockerfile; you rebuild.'],
+		'pypdf' => ['pypdf', 'Keeps the first pages of an uploaded project PDF, so a long planset costs less to read. Claude updates PYPDF_VERSION in the Dockerfile; you rebuild.'],
 		'claude' => ['Claude model', 'Pick the model on About > Website and AI. A retired model stops bill reading until another is picked.'],
 		'php' => ['PHP', 'Security fixes come with a rebuild that pulls the newest php:8.3-apache image (docker compose build --pull). Moving to a newer PHP branch before 8.3 reaches end of life is a Dockerfile change Claude makes and tests first.'],
 	];
@@ -111,6 +112,7 @@ final class Updates
 					'pysam' => self::pypi('nlr-pysam', self::pin('PYSAM_VERSION'), 'https://github.com/NatLabRockies/pysam/releases'),
 					'weasyprint' => self::pypi('weasyprint', self::pin('WEASYPRINT_VERSION'), 'https://doc.courtbouillon.org/weasyprint/stable/changelog.html'),
 					'pillow_heif' => self::pypi('pillow-heif', self::pin('PILLOW_HEIF_VERSION'), 'https://github.com/bigcat88/pillow_heif/releases'),
+					'pypdf' => self::pypi('pypdf', self::pin('PYPDF_VERSION'), 'https://github.com/py-pdf/pypdf/releases'),
 					'nsrdb' => self::nsrdb(),
 					'claude' => self::claude(),
 					'php' => self::php(),

@@ -22,6 +22,7 @@ final class ThirdParty
 		'numpy 2.5.5' => '2026-11-15',
 		'weasyprint 70.0' => '2026-09-08',
 		'pillow_heif 1.8.1' => '2026-10-11',
+		'pypdf 7.4.2' => '2026-12-19',
 	];
 
 	/** Admin pages that check and set up these services, linked from the About page: [path, label]. */
@@ -100,7 +101,7 @@ final class ThirdParty
 			['group' => 'Files', 'admin' => self::ADMIN['drive'], 'services' => [
 				[
 					'name' => 'Google Drive', 'url' => 'https://developers.google.com/workspace/drive/api/guides/about-sdk',
-					'for' => 'Service ticket folders and the photos and PDFs added from a ticket; moves the folders of closed tickets and completed projects into their archive',
+					'for' => 'Service ticket folders and the photos and PDFs added from a ticket; files documents uploaded on a project into its subfolders; moves the folders of closed tickets and completed projects into their archive',
 					'interface' => 'Drive API v3 on the company shared drive, signed in as a Google Cloud service account',
 					'access' => 'Service account key in the server .env file, called from the server only', 'configured' => GoogleDrive::configured(),
 					'last' => null,
@@ -183,13 +184,13 @@ final class ThirdParty
 			],
 			[
 				'name' => 'Claude API (Anthropic)', 'url' => 'https://platform.claude.com/docs/en/api/overview',
-				'for' => 'Reads electric bills (PDFs and photos) into the opportunity\'s utility bill fields',
+				'for' => 'Reads electric bills (PDFs and photos) into the opportunity\'s utility bill fields, and documents uploaded on a project (what each is, where it files, which steps it shows done)',
 				'interface' => 'Messages API version ' . Claude::API_VERSION . ' with structured JSON output; model ' . (Claude::MODELS[Claude::model()][0] ?? Claude::model()),
 				'access' => 'API key in the server .env file, called from the server only', 'configured' => Claude::configured(),
 				'last' => self::value('SELECT MAX(created_at) FROM ai_calls WHERE ok = 1'),
 				'storage' => [
 					['Call log', $calls . ' call' . ($calls === '1' ? '' : 's') . ', $' . number_format($cost, 2) . ' in all, $' . number_format($month, 2) . ' in the last 30 days (table ai_calls: what each call was for, the model and its cost)'],
-					['Documents', 'Never stored; each bill is sent for one read and dropped'],
+					['Documents', 'Never stored; each bill or project document is sent for one read and dropped (an uploaded project document itself goes to Google Drive)'],
 				],
 			],
 		];
@@ -205,6 +206,7 @@ final class ThirdParty
 		$numpy = self::package($samRoot, 'numpy');
 		$weasy = self::package($pdfRoot, 'weasyprint');
 		$heif = self::package($pdfRoot, 'pillow_heif');
+		$pypdf = self::package($pdfRoot, 'pypdf');
 		$py = self::pythonVersion($samRoot);
 		$sam = self::samRelease($libRelease);
 		return [
@@ -230,7 +232,8 @@ final class ThirdParty
 				'interface' => 'HTML and CSS to PDF',
 				'versions' => [
 					['WeasyPrint', ($weasy ?? 'Not installed') . self::released('weasyprint', $weasy)],
-					['pillow-heif', ($heif ?? 'Not installed') . self::released('pillow_heif', $heif) . ' (iPhone HEIC photos for the bill reader)'],
+					['pillow-heif', ($heif ?? 'Not installed') . self::released('pillow_heif', $heif) . ' (iPhone HEIC photos for the bill reader and Google Drive uploads)'],
+					['pypdf', ($pypdf ?? 'Not installed') . self::released('pypdf', $pypdf) . ' (the first pages of uploaded project PDFs, for Claude)'],
 				],
 				'access' => 'Open source (BSD 3-Clause), runs on this server', 'configured' => null,
 				'last' => null,

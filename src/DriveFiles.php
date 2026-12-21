@@ -195,7 +195,7 @@ final class DriveFiles
 	}
 
 	/** A full-size JPEG of a HEIC photo, or an error message. */
-	private static function heicToJpeg(string $bytes): string
+	public static function heicToJpeg(string $bytes): string
 	{
 		$py = Pdf::python();
 		if (!is_executable($py)) {

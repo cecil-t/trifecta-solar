@@ -1,13 +1,17 @@
-// Service ticket: Add photos or PDFs. Each file is sent on its own, one after another, so a slow
-// phone connection or a big batch doesn't hit the server's size limit, and each gets its own line.
-// No framework, no inline script, no innerHTML.
+// Uploads to Google Drive: Add photos or PDFs on a service ticket, Upload file on a project. Each
+// file is sent on its own, one after another, so a slow phone connection or a big batch doesn't
+// hit the server's size limit, and each gets its own line. A project reloads afterwards to show
+// its review cards. No framework, no inline script, no innerHTML.
 (function () {
 	const box = document.querySelector('[data-files-upload]');
 	if (!box) return;
 	const input = box.querySelector('[data-files-input]');
 	const list = box.querySelector('[data-files-list]');
 	const pick = box.querySelector('.files-pick');
+	const noteInput = box.querySelector('[data-files-note]');
 	const url = box.dataset.url;
+	const doneUrl = box.dataset.doneUrl || '';
+	const reload = box.dataset.reload || '';
 	const csrf = box.dataset.csrf;
 	const MAX = 20 * 1024 * 1024;
 	let busy = false;
@@ -28,23 +32,24 @@
 		};
 	};
 
-	const send = (file, set) => new Promise((resolve) => {
+	const send = (file, note, set) => new Promise((resolve) => {
 		const fd = new FormData();
 		fd.append('_csrf', csrf);
 		fd.append('file', file, file.name);
+		if (note) fd.append('note', note);
 		const xhr = new XMLHttpRequest();
 		xhr.open('POST', url);
 		xhr.upload.addEventListener('progress', (e) => {
 			if (e.lengthComputable) {
 				const pct = Math.round((e.loaded / e.total) * 100);
-				set(pct < 100 ? 'Uploading ' + pct + '%' : 'Saving to Drive...');
+				set(pct < 100 ? 'Uploading ' + pct + '%' : (reload ? 'Saving to Drive and reading...' : 'Saving to Drive...'));
 			}
 		});
 		xhr.addEventListener('load', () => {
 			let r = null;
 			try { r = JSON.parse(xhr.responseText); } catch (err) { r = null; }
 			if (r && r.ok) {
-				set('Added', 'ok');
+				set(reload ? (r.read === false ? 'Uploaded; Claude could not read it (see below)' : 'Uploaded and read') : 'Added', 'ok');
 				resolve(r);
 			} else {
 				set(r && r.error ? r.error : 'Not added: the server did not answer as expected. Reload the page and try again.', 'error');
@@ -58,11 +63,13 @@
 	});
 
 	const finish = (photos, files, folderUrl) => {
-		const fd = new FormData();
-		fd.append('_csrf', csrf);
-		fd.append('photos', String(photos));
-		fd.append('files', String(files));
-		fetch(url + '/done', { method: 'POST', body: fd, credentials: 'same-origin' }).catch(() => {});
+		if (doneUrl) {
+			const fd = new FormData();
+			fd.append('_csrf', csrf);
+			fd.append('photos', String(photos));
+			fd.append('files', String(files));
+			fetch(doneUrl, { method: 'POST', body: fd, credentials: 'same-origin' }).catch(() => {});
+		}
 		const li = document.createElement('li');
 		li.className = 'files-summary';
 		const parts = [];
@@ -86,26 +93,48 @@
 		pick.classList.add('is-busy');
 		const files = Array.from(input.files);
 		input.value = '';
+		const note = noteInput ? noteInput.value.trim() : '';
 		const jobs = files.map((f) => ({ file: f, set: line(f.name) }));
 		let photos = 0;
-		let pdfs = 0;
+		let others = 0;
 		let folderUrl = '';
+		let failed = 0;
 		for (const job of jobs) {
 			if (job.file.size > MAX) {
 				job.set('Too big: the most the server takes is 20 MB a file.', 'error');
+				failed++;
 				continue;
 			}
 			job.set('Uploading');
-			const r = await send(job.file, job.set);
+			const r = await send(job.file, note, job.set);
 			if (r) {
-				if (r.photo) { photos++; } else { pdfs++; }
+				if (r.photo) { photos++; } else { others++; }
 				folderUrl = r.folder_url || folderUrl;
+			} else {
+				failed++;
 			}
-		}
-		if (photos + pdfs > 0) {
-			finish(photos, pdfs, folderUrl);
 		}
 		busy = false;
 		pick.classList.remove('is-busy');
+		if (photos + others === 0) return;
+		if (reload) {
+			if (noteInput) noteInput.value = '';
+			if (!failed) {
+				window.location.hash = reload;
+				window.location.reload();
+				return;
+			}
+			// Keep the lines that failed on screen; the review cards are a reload away
+			const li = document.createElement('li');
+			li.className = 'files-summary';
+			const a = document.createElement('a');
+			a.href = window.location.pathname + reload;
+			a.textContent = 'Show the review cards';
+			a.addEventListener('click', (e) => { e.preventDefault(); window.location.hash = reload; window.location.reload(); });
+			li.append((photos + others) + ' read. ', a);
+			list.append(li);
+			return;
+		}
+		finish(photos, others, folderUrl);
 	});
 })();

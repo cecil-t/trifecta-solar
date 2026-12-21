@@ -2431,3 +2431,20 @@ label.radio-line input { width: 1rem; margin: 0 .55rem 0 0; vertical-align: -.1r
 .files-summary { font-weight: 600; }
 .drive-check { margin: .7rem 0 .4rem; }
 .files-card > .hint { margin-top: .7rem; }
+
+/* Project page: Upload file and its review cards */
+.uploads-card { margin-bottom: 1rem; }
+.upload-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .8rem; margin-top: .5rem; }
+.upload-row .files-pick { margin-top: 0; }
+.upload-note { flex: 1 1 260px; }
+.upload-review { border-top: 1px solid var(--border); margin-top: .9rem; padding-top: .9rem; display: flex; flex-direction: column; gap: .5rem; }
+.upload-review-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.upload-file { font-weight: 700; overflow-wrap: anywhere; }
+.upload-title { margin: 0; font-weight: 600; }
+.upload-warn { margin: 0; padding: .45rem .7rem; border-radius: 8px; background: #fbe3e0; color: #8c1d14; }
+.upload-customer { margin: 0; padding: .45rem .7rem; border-radius: 8px; background: var(--green-50); }
+.upload-type { max-width: 34rem; }
+.upload-change { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; }
+.upload-change input[type=date], .upload-change input[type=text] { width: auto; }
+.upload-why { flex-basis: 100%; padding-left: 1.6rem; }
+.upload-comment textarea { width: 100%; }

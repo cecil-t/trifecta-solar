@@ -101,6 +101,21 @@ final class GoogleDrive
 		return ['ok' => true, 'file' => $r['json']['files'][0] ?? null];
 	}
 
+	/** Everything directly in a folder (not in the trash), up to 200. @return array{ok:bool, files?:list<array>, error?:string} */
+	public static function children(string $parent): array
+	{
+		$r = self::call('GET', '/files', [
+			'q' => "'" . self::quote($parent) . "' in parents and trashed = false", 'fields' => 'files(' . self::FIELDS . ',modifiedTime)',
+			'pageSize' => '200', 'orderBy' => 'name', 'corpora' => 'allDrives', 'includeItemsFromAllDrives' => 'true',
+		]);
+		return $r['ok'] ? ['ok' => true, 'files' => (array) ($r['json']['files'] ?? [])] : $r;
+	}
+
+	public static function fileUrl(string $id): string
+	{
+		return 'https://drive.google.com/file/d/' . rawurlencode($id) . '/view';
+	}
+
 	/** @return array{ok:bool, file?:array, error?:string} */
 	public static function createFolder(string $parent, string $name): array
 	{
