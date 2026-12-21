@@ -40,6 +40,48 @@ final class Eml
 		return $out;
 	}
 
+	/**
+	 * An email's text compressed for a log comment, with nothing reworded or dropped: each
+	 * paragraph on one line, a short greeting joined to the first paragraph, and the sign-off
+	 * (from "Thank you" or the like to the end) joined onto the last paragraph. Quoted earlier
+	 * messages ("On ... wrote:", lines starting with >) and a "-- " signature block are left out.
+	 */
+	public static function compress(string $text): string
+	{
+		$lines = explode("\n", str_replace(["\r\n", "\r"], "\n", $text));
+		$kept = [];
+		foreach ($lines as $line) {
+			if (preg_match('/^On .{6,200} wrote:\s*$/', trim($line)) || preg_match('/^-{2,}\s*(Original|Forwarded) Message/i', trim($line)) || rtrim($line) === '--') {
+				break;
+			}
+			if (str_starts_with(ltrim($line), '>')) {
+				continue;
+			}
+			$kept[] = rtrim($line);
+		}
+		$paras = [];
+		foreach (preg_split('/\n\s*\n/', trim(implode("\n", $kept))) ?: [] as $para) {
+			$one = trim((string) preg_replace('/\s*\n\s*/', ' ', $para));
+			if ($one !== '') {
+				$paras[] = $one;
+			}
+		}
+		if (count($paras) > 1 && mb_strlen($paras[0]) <= 60 && preg_match('/^(hi|hello|hey|dear|good (morning|afternoon|evening)|greetings)\b|,$/i', $paras[0])) {
+			$paras[1] = $paras[0] . ' ' . $paras[1];
+			array_shift($paras);
+		}
+		$close = '/^(thank you|thanks|many thanks|best|best regards|regards|kind regards|warm regards|sincerely|cheers|respectfully|talk soon)\b[^.!?]{0,40}[,.!]?$/i';
+		foreach ($paras as $i => $para) {
+			if ($i > 0 && preg_match($close, $para)) {
+				$tail = implode(' ', array_slice($paras, $i));
+				$paras = array_slice($paras, 0, $i);
+				$paras[$i - 1] .= ' ' . $tail;
+				break;
+			}
+		}
+		return implode("\n", $paras);
+	}
+
 	/** The email as a printable HTML page (for a PDF copy): headers, the text, the attachment names. */
 	public static function toHtml(array $m): string
 	{

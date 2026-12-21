@@ -142,6 +142,21 @@ final class ProjectDocs
 		return ['ok' => true, 'count' => count($items), 'read' => $read['ok']];
 	}
 
+	/** Whether an email's From address is at one of the app users' email domains (sent by the company). */
+	private static function fromUs(string $from): bool
+	{
+		if (!preg_match('/([A-Za-z0-9._%+-]+)@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/', $from, $m)) {
+			return false;
+		}
+		$domain = strtolower($m[2]);
+		foreach (Db::all('SELECT email FROM users') as $u) {
+			if (strtolower((string) substr(strrchr((string) $u['email'], '@') ?: '', 1)) === $domain) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** "2026-12-18" from an email's Date header, or "" */
 	private static function mailDate(string $date): string
 	{
@@ -177,6 +192,15 @@ final class ProjectDocs
 			if ($i >= 0 && $i < count($items) && !isset($docs[$i])) {
 				$docs[$i] = self::clean($d, $steps, $planFiles, $items[$i]);
 				$docs[$i]['others'] = $docs[$i]['about'] === 'yes' ? [] : self::otherProjects((int) $p['id'], $docs[$i]['names_seen'], $docs[$i]['address_seen']);
+				if ($items[$i]['source'] === 'email' && self::fromUs((string) $items[$i]['mail']['from'])) {
+					// An email we sent goes in the log as written, compressed: nothing reworded or dropped
+					$compressed = Eml::compress((string) $items[$i]['mail']['text']);
+					if ($compressed !== '') {
+						$docs[$i]['comment'] = mb_substr($compressed, 0, 4000);
+						$docs[$i]['customer_action'] = '';
+						$docs[$i]['as_sent'] = true;
+					}
+				}
 			}
 		}
 		return ['ok' => true, 'documents' => $docs, 'cost' => (float) $r['cost']];
@@ -237,6 +261,7 @@ final class ProjectDocs
 			. 'names_seen and address_seen: the customer or account names and the site or service address the document shows, as written (empty when it shows none). '
 			. 'supersedes: for a planset or engineering letter, the IDs of files now in the Plan Set folder that this new one replaces (an older revision of the same document); otherwise empty. '
 			. 'comment: up to about four lines (roughly 450 characters, fewer when the document is simple) for the project log, written so someone who never opens the file knows what it says: who it is from and what it is; the specifics that matter (numbers, amounts, account or work order numbers, approved or required system size, conditions, what was found or failed); what it means for the project (what is now done, what is waiting and on whom); and anything with a date or deadline (an expiry, a form to sign, a fee to pay, a resubmittal). Facts from the document only, no filler. Use regular hyphens, never em dashes. '
+			. 'For a saved email, describe the email itself (its attachments are separate documents). '
 			. 'customer_action: what the customer must do, if the document asks something of them; else empty. Dates are YYYY-MM-DD.';
 	}
 
@@ -606,7 +631,7 @@ final class ProjectDocs
 		// 4. The comment, as edited
 		$comment = trim((string) ($post['comment'] ?? ''));
 		if ($comment !== '') {
-			Activity::comment('project', $pid, mb_substr($comment, 0, 2000));
+			Activity::comment('project', $pid, mb_substr($comment, 0, 4000));
 		}
 		Activity::event('project', $pid, implode('. ', $log));
 		Db::update('project_uploads', $uploadId, ['status' => 'applied', 'resolved_by' => Auth::id(), 'resolved_at' => now_utc()]);

@@ -105,8 +105,8 @@ $refLabels = $uploads ? array_column(ProjectDocs::steps($pid), 'ref_label', 'id'
 				<?php if ($s['customer_action'] !== ''): ?><p class="upload-customer"><strong>Customer:</strong> <?= e($s['customer_action']) ?></p><?php endif; ?>
 			<?php endif; ?>
 
-			<label class="upload-comment">Comment for the project log
-				<textarea name="comment" rows="2" data-autogrow><?= e(trim(($s['comment'] ?? '') . (($s['customer_action'] ?? '') !== '' ? "\nCustomer to do: " . $s['customer_action'] : ''))) ?></textarea>
+			<label class="upload-comment">Comment for the project log<?= !empty($s['as_sent']) ? ' <span class="muted">(the email as sent, compressed)</span>' : '' ?>
+				<textarea name="comment" rows="<?= !empty($s['as_sent']) ? 5 : 3 ?>" data-autogrow><?= e(trim(($s['comment'] ?? '') . (($s['customer_action'] ?? '') !== '' ? "\nCustomer to do: " . $s['customer_action'] : ''))) ?></textarea>
 			</label>
 			<div class="btn-row">
 				<button class="btn btn-primary btn-small" name="action" value="apply">Apply</button>
