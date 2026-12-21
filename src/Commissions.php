@@ -152,26 +152,30 @@ final class Commissions
 	 */
 	public static function dueStates(array $records): array
 	{
-		$phases = self::phases($records);
+		$phases = self::phases($records, $pto);
 		$atFinal = Draws::dueAt() === 'final_payment';
-		$final = [];
+		$final = $finalOn = [];
 		$pids = array_values(array_unique(array_filter(array_map(static fn ($c) => (int) $c['project_id'], $records))));
 		if ($atFinal && $pids) {
 			// Final payment in: every payment step the project needs (its contract's schedule) is done
-			foreach (Db::all("SELECT project_id, SUM(done_date IS NULL) AS open FROM project_tasks
+			foreach (Db::all("SELECT project_id, SUM(done_date IS NULL) AS open, MAX(done_date) AS last_done FROM project_tasks
 				WHERE phase = 'payments' AND parent_id IS NULL AND COALESCE(needed, 1) <> 0 AND project_id IN (" . implode(',', $pids) . ')
 				GROUP BY project_id') as $r) {
 				$final[(int) $r['project_id']] = (int) $r['open'] === 0;
+				$finalOn[(int) $r['project_id']] = $r['last_done'];
 			}
 		}
 		$out = [];
 		foreach ($records as $c) {
 			$phase = $phases[(int) $c['id']] ?? null;
 			$due = self::isDue($phase);
+			$dueOn = $pto[(int) $c['id']] ?? null;
 			if ($atFinal && $phase !== null && $phase !== 'complete' && isset($final[(int) $c['project_id']])) {
 				$due = $final[(int) $c['project_id']];
+				$dueOn = $due ? ($finalOn[(int) $c['project_id']] ?? $dueOn) : null;
 			}
-			$out[(int) $c['id']] = ['phase' => $phase, 'due' => $due, 'waiting' => !$due && $phase === 'closeout'];
+			$out[(int) $c['id']] = ['phase' => $phase, 'due' => $due, 'due_on' => $due ? $dueOn : null,
+				'waiting' => !$due && $phase === 'closeout'];
 		}
 		return $out;
 	}
@@ -180,8 +184,9 @@ final class Commissions
 	 * Project phase per commission id (Pre-Install, Installation, Closeout, Completed, Cancelled),
 	 * for the records that have a project. Commission is due from Closeout on.
 	 */
-	public static function phases(array $records): array
+	public static function phases(array $records, ?array &$pto = null): array
 	{
+		$pto = [];
 		$pids = array_values(array_unique(array_filter(array_map(static fn ($c) => (int) $c['project_id'], $records))));
 		if (!$pids) {
 			return [];
@@ -191,16 +196,19 @@ final class Commissions
 			$projects[(int) $p['id']] = $p;
 		}
 		$tasks = Tasks::forProjects($pids);
-		$phase = [];
+		$phase = $ptoOn = [];
 		foreach ($pids as $pid) {
 			if (isset($projects[$pid])) {
-				$phase[$pid] = Tasks::status($projects[$pid], $tasks[$pid] ?? [])['phase'];
+				$st = Tasks::status($projects[$pid], $tasks[$pid] ?? []);
+				$phase[$pid] = $st['phase'];
+				$ptoOn[$pid] = $st['pto_date'];
 			}
 		}
 		$out = [];
 		foreach ($records as $c) {
 			if ($c['project_id'] && isset($phase[(int) $c['project_id']])) {
 				$out[(int) $c['id']] = $phase[(int) $c['project_id']];
+				$pto[(int) $c['id']] = $ptoOn[(int) $c['project_id']];
 			}
 		}
 		return $out;

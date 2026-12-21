@@ -6,7 +6,7 @@ namespace App;
 /**
  * Draws against commission. A salesperson on a draw is paid a set amount every payroll instead of
  * each commission as it comes due. The draws cover their commission as jobs come due; a true-up
- * applies the draw money to the jobs that are due, oldest first, and shows any commission owed
+ * applies the draw money to the jobs that are due, the first to come due first, and shows any commission owed
  * beyond the draws.
  *
  * Advance = draws paid - commission covered by draws. A positive advance has been paid ahead of
@@ -131,9 +131,10 @@ final class Draws
 	}
 
 	/**
-	 * One person's active jobs with a balance: the record, their balance, whether it is due, its state,
+	 * One person's active jobs with a balance: the record, their balance, whether it is due and since
+	 * when (due_on: PTO, or the last payment step when commission is due at final payment), its state,
 	 * and flag (the project is cancelled but the commission is still active).
-	 * @return list<array{c:array, balance:float, due:bool, state:string, flag:bool}>
+	 * @return list<array{c:array, balance:float, due:bool, due_on:?string, state:string, flag:bool}>
 	 */
 	public static function jobs(int $userId): array
 	{
@@ -148,7 +149,7 @@ final class Draws
 				continue;
 			}
 			$st = $states[(int) $c['id']];
-			$out[] = ['c' => $c, 'balance' => $p['balance'], 'due' => $st['due'],
+			$out[] = ['c' => $c, 'balance' => $p['balance'], 'due' => $st['due'], 'due_on' => $st['due_on'],
 				'state' => Commissions::status($c, $p['due'], $p['paid'], $st['due'], $st['waiting']),
 				'flag' => Commissions::projectCancelled($c, $st['phase'])];
 		}
@@ -207,7 +208,7 @@ final class Draws
 	}
 
 	/**
-	 * What a true-up would do: the advance applied to the due jobs, oldest first, and what is still
+	 * What a true-up would do: the advance applied to the due jobs, the first to come due first, and what is still
 	 * owed after it (the catch-up).
 	 * @return array{apply:list<array{c:array, amount:float}>, cash:list<array{c:array, amount:float}>, rows:list<array{c:array, draw:float, cash:float}>, left:float}
 	 */
@@ -215,26 +216,28 @@ final class Draws
 	{
 		$avail = max(0.0, self::advance($userId));
 		$apply = $cash = [];
-		foreach (self::jobs($userId) as $j) {
-			if (!$j['due']) {
-				continue;
-			}
+		// The job that came due first is paid first, so one job is paid off before the next starts.
+		// A job with no date (no project in the tracker) goes by its signed date.
+		$due = array_values(array_filter(self::jobs($userId), static fn ($j) => $j['due']));
+		usort($due, static fn ($a, $b) => [$a['due_on'] ?? $a['c']['signed_on'] ?? '9999', (int) $a['c']['id']]
+			<=> [$b['due_on'] ?? $b['c']['signed_on'] ?? '9999', (int) $b['c']['id']]);
+		foreach ($due as $j) {
 			$from = round(min($j['balance'], $avail), 2);
 			if ($from > 0.005) {
-				$apply[] = ['c' => $j['c'], 'amount' => $from];
+				$apply[] = ['c' => $j['c'], 'amount' => $from, 'due_on' => $j['due_on']];
 				$avail -= $from;
 			}
 			$rest = round($j['balance'] - $from, 2);
 			if ($rest > 0.005) {
-				$cash[] = ['c' => $j['c'], 'amount' => $rest];
+				$cash[] = ['c' => $j['c'], 'amount' => $rest, 'due_on' => $j['due_on']];
 			}
 		}
 		$rows = [];
 		foreach ($apply as $r) {
-			$rows[(int) $r['c']['id']] = ['c' => $r['c'], 'draw' => $r['amount'], 'cash' => 0.0];
+			$rows[(int) $r['c']['id']] = ['c' => $r['c'], 'due_on' => $r['due_on'], 'draw' => $r['amount'], 'cash' => 0.0];
 		}
 		foreach ($cash as $r) {
-			$rows[(int) $r['c']['id']] ??= ['c' => $r['c'], 'draw' => 0.0, 'cash' => 0.0];
+			$rows[(int) $r['c']['id']] ??= ['c' => $r['c'], 'due_on' => $r['due_on'], 'draw' => 0.0, 'cash' => 0.0];
 			$rows[(int) $r['c']['id']]['cash'] = $r['amount'];
 		}
 		return ['apply' => $apply, 'cash' => $cash, 'rows' => array_values($rows), 'left' => round($avail, 2)];

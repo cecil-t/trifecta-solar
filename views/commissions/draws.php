@@ -8,7 +8,7 @@ use App\Presales;
  * @var array  $u          id, name
  * @var bool   $admin
  * @var array  $sum        Draws::summary
- * @var array  $plan       Draws::trueUpPlan: apply, cash, rows (per job: c, draw, cash), left
+ * @var array  $plan       Draws::trueUpPlan: apply, cash, rows (per job: c, due_on, draw, cash), left
  * @var array  $jobs       Draws::jobs: c, balance, due, state
  * @var array  $schedules
  * @var array  $lines      draws, newest first (the newest 6 shown, older folded by year)
@@ -65,22 +65,23 @@ foreach (array_slice($lines, 6) as $l) {
 		<?php else: ?>
 			<div class="table-wrap">
 				<table class="table table-tight">
-					<thead><tr><th>Due job</th><th>Signed</th><th class="num">From draws</th><th class="num">Still owed</th></tr></thead>
+					<thead><tr><th>Due job</th><th>Signed</th><th>Came due</th><th class="num">From draws</th><th class="num">Still owed</th></tr></thead>
 					<tbody>
 					<?php foreach ($plan['rows'] as $r): ?>
 						<tr>
 							<td><a href="/commissions/<?= (int) $r['c']['id'] ?>"><?= e($job($r['c'])) ?></a></td>
 							<td class="nowrap"><?= $r['c']['signed_on'] ? e(fmt_date($r['c']['signed_on'])) : '' ?></td>
+							<td class="nowrap"><?= $r['due_on'] ? e(fmt_date($r['due_on'])) : '' ?></td>
 							<td class="num"><?= $r['draw'] > 0.005 ? e($m($r['draw'])) : '-' ?></td>
 							<td class="num <?= $r['cash'] > 0.005 ? 'text-orange' : '' ?>"><?= $r['cash'] > 0.005 ? e($m($r['cash'])) : '-' ?></td>
 						</tr>
 					<?php endforeach; ?>
 					</tbody>
-					<tfoot><tr><td>Total</td><td></td><td class="num"><?= e($m($applyTotal)) ?></td><td class="num"><?= e($m($cashTotal)) ?></td></tr></tfoot>
+					<tfoot><tr><td>Total</td><td></td><td></td><td class="num"><?= e($m($applyTotal)) ?></td><td class="num"><?= e($m($cashTotal)) ?></td></tr></tfoot>
 				</table>
 			</div>
 			<form method="post" action="/commissions/draws/<?= (int) $u['id'] ?>/trueup" class="grid-form mt-sm"
-				data-confirm="True up <?= e($u['name']) ?>? <?= e($m($applyTotal)) ?> of the draws covers <?= count($plan['apply']) ?> due job<?= count($plan['apply']) === 1 ? '' : 's' ?>, oldest first.">
+				data-confirm="True up <?= e($u['name']) ?>? <?= e($m($applyTotal)) ?> of the draws covers <?= count($plan['apply']) ?> due job<?= count($plan['apply']) === 1 ? '' : 's' ?>, the first to come due first.">
 				<?= Csrf::field() ?>
 				<label>Date
 					<input type="date" name="entry_date" value="<?= e($sum['last'] && $sum['last'] <= $today ? $sum['last'] : $today) ?>">
