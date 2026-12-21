@@ -149,7 +149,7 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 			<?php endforeach; ?>
 		</ul>
 		<div class="notify-actions">
-			<input type="text" name="note" maxlength="200" placeholder="How (optional): emailed, called" aria-label="How the customer was told">
+			<textarea name="note" rows="2" placeholder="What you told the customer and how (optional)" aria-label="What the customer was told" data-autogrow></textarea>
 			<button class="btn btn-primary btn-small" name="outcome" value="notified">Customer notified</button>
 			<button class="btn btn-ghost btn-small" name="outcome" value="not_notified" title="Clear the list without telling the customer">Not notified</button>
 		</div>
@@ -159,7 +159,7 @@ $geoLabel = ($geoClient['status'] ?? '') === 'found' ? $geoClient['label'] : nul
 			<summary class="small">Earlier updates (<?= count($noticeHistory) ?>)</summary>
 			<ul>
 				<?php foreach ($noticeHistory as $h): ?>
-					<li class="small"><?= e(App\CustomerNotices::line($h)) ?> <span class="muted">&middot; <?= e(App\CustomerNotices::OUTCOMES[$h['outcome']] ?? '') ?> <?= e(fmt_dt($h['cleared_at'], 'm/d/Y')) ?><?= $h['cleared_by_name'] ? ' by ' . e($h['cleared_by_name']) : '' ?><?= $h['clear_note'] ? ': ' . e($h['clear_note']) : '' ?></span></li>
+					<li class="small"><?= e(App\CustomerNotices::line($h)) ?> <span class="muted">&middot; <?= e(App\CustomerNotices::OUTCOMES[$h['outcome']] ?? '') ?> <?= e(fmt_dt($h['cleared_at'], 'm/d/Y')) ?><?= $h['cleared_by_name'] ? ' by ' . e($h['cleared_by_name']) : '' ?><?= $h['clear_note'] ? ': ' . e(mb_strimwidth(preg_replace('/\s+/', ' ', $h['clear_note']), 0, 120, '...')) : '' ?></span></li>
 				<?php endforeach; ?>
 			</ul>
 		</details>

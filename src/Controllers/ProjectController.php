@@ -718,8 +718,7 @@ final class ProjectController
 		$outcome = (string) ($_POST['outcome'] ?? '');
 		$ids = array_map('intval', (array) ($_POST['ids'] ?? []));
 		$note = trim((string) ($_POST['note'] ?? ''));
-		$note = $note === '' ? null : mb_substr($note, 0, 200);
-		$n = CustomerNotices::clear($id, $ids, $outcome, $note);
+		$n = CustomerNotices::clear($id, $ids, $outcome, $note === '' ? null : $note);
 		if ($n) {
 			flash('success', ($outcome === 'notified' ? 'Marked notified' : 'Marked not notified') . ' (' . $n . ' ' . ($n === 1 ? 'update' : 'updates') . ').');
 		}

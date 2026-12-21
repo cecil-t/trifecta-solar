@@ -409,14 +409,15 @@ final class CustomerNotices
 		self::inTransaction(static function () use ($projectId, $rows, $outcome, $note, $noteAsComment) {
 			$now = now_utc();
 			foreach ($rows as $n) {
-				Db::update('customer_notices', (int) $n['id'], ['cleared_at' => $now, 'cleared_by' => Auth::id(), 'outcome' => $outcome, 'clear_note' => $note]);
+				Db::update('customer_notices', (int) $n['id'], ['cleared_at' => $now, 'cleared_by' => Auth::id(), 'outcome' => $outcome, 'clear_note' => $note === null ? null : mb_substr($note, 0, 500)]);
 			}
 			$lines = implode('; ', array_map(self::line(...), $rows));
 			Activity::event('project', $projectId, self::OUTCOMES[$outcome] . ': ' . $lines);
-			// The typed note is the person's own words, so it goes in the log as their comment
-			// (shown under Comments only), with the cleared lines for context
+			// The typed note is the person's own words, so it goes in the log as their comment in full
+			// (shown under Comments only), with the cleared lines for context. A note sent with
+			// Customer notified is marked as a customer update, like the comment box's checkbox.
 			if ($note !== null && $noteAsComment) {
-				Activity::comment('project', $projectId, self::OUTCOMES[$outcome] . ' (' . $lines . '): ' . $note);
+				Activity::comment('project', $projectId, self::OUTCOMES[$outcome] . ' (' . $lines . '): ' . $note, $outcome === 'notified');
 			}
 			Db::update('projects', $projectId, ['updated_at' => $now]);
 		});
