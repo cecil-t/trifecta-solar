@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Activity;
 use App\Auth;
 use App\Db;
+use App\DriveFiles;
 use App\MonitorTicket;
 use App\Projects;
 use App\Service;
@@ -220,6 +221,7 @@ final class ServiceController
 			redirect('/service/' . $id . '/edit');
 		}
 		flash('success', 'Saved.');
+		self::archiveIfClosed($id);
 		redirect('/service/' . $id);
 	}
 
@@ -269,6 +271,7 @@ final class ServiceController
 				$action === 'invoiced' => 'Invoiced. The ticket is closed.',
 				default => 'Saved.',
 			});
+			self::archiveIfClosed($id);
 		}
 		redirect('/service/' . $id . (in_array($action, ['note', 'coverage'], true) ? '#billing' : ''));
 	}
@@ -526,6 +529,15 @@ final class ServiceController
 		Db::update('service_tickets', (int) $t['id'], $data);
 		Activity::changes('service', (int) $t['id'], $t, $data, self::TRACKED, $this->formatters());
 		flash('success', Service::needsInvoice($t) ? 'Work complete. The ticket is now ready to invoice.' : 'Work complete. The ticket is closed.');
+		self::archiveIfClosed((int) $t['id']);
+	}
+
+	/** A ticket that just closed: its Drive folder moves to the archive when auto archive is on. */
+	private static function archiveIfClosed(int $id): void
+	{
+		if ($warning = DriveFiles::afterTicketSave($id)) {
+			flash('error', $warning);
+		}
 	}
 
 	/** @param string $action add, confirm, schedule or edit */

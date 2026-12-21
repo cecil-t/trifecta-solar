@@ -199,6 +199,9 @@ $r->post('/service/{id}/comments', [ServiceController::class, 'comment']);
 $r->post('/service/{id}/visits', [ServiceController::class, 'addVisit']);
 $r->post('/service/{id}/visits/{visitId}', [ServiceController::class, 'updateVisit']);
 $r->post('/service/{id}/visits/{visitId}/delete', [ServiceController::class, 'deleteVisit']);
+$r->post('/service/{id}/drive-folder', [App\Controllers\ServiceFilesController::class, 'folder']);
+$r->post('/service/{id}/files', [App\Controllers\ServiceFilesController::class, 'upload']);
+$r->post('/service/{id}/files/done', [App\Controllers\ServiceFilesController::class, 'done']);
 
 $r->get('/tasks', [TodoController::class, 'index']);
 $r->get('/tasks/new', [TodoController::class, 'create']);
@@ -292,6 +295,10 @@ $r->post('/admin/ai-website/form', [App\Controllers\AiWebsiteController::class, 
 $r->post('/admin/ai-website/poll', [App\Controllers\AiWebsiteController::class, 'poll'], 'admin');
 $r->post('/admin/ai-website/bill', [App\Controllers\AiWebsiteController::class, 'testBill'], 'admin');
 $r->post('/admin/ai-website/model', [App\Controllers\AiWebsiteController::class, 'saveModel'], 'admin');
+$r->get('/admin/google-drive', [App\Controllers\GoogleDriveController::class, 'show'], 'admin');
+$r->post('/admin/google-drive', [App\Controllers\GoogleDriveController::class, 'save'], 'admin');
+$r->post('/admin/google-drive/check', [App\Controllers\GoogleDriveController::class, 'check'], 'admin');
+$r->post('/admin/google-drive/archive', [App\Controllers\GoogleDriveController::class, 'archive'], 'admin');
 $r->post('/admin/reference-jobs/run', [ReferenceJobsController::class, 'runAll'], 'admin');
 $r->post('/admin/reference-jobs/{id}/run', [ReferenceJobsController::class, 'run'], 'admin');
 $r->get('/admin/monitor-test', [MonitorController::class, 'test'], 'admin');

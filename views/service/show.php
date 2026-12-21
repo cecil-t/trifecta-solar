@@ -165,6 +165,32 @@ foreach ($steps as $i => [, $done]) {
 	</section>
 </div>
 
+<?php if (\App\DriveFiles::uploadsReady()): ?>
+	<section class="card files-card" id="files" data-files-upload data-url="<?= $back ?>/files" data-csrf="<?= e(Csrf::token()) ?>">
+		<div class="task-strip-head">
+			<h2>Photos and files</h2>
+			<?php if ($drive = safe_url($t['drive_url'])): ?>
+				<a href="<?= e($drive) ?>" target="_blank" rel="noopener" class="btn btn-ghost btn-small">Open the Drive folder &#8599;</a>
+			<?php else: ?>
+				<form method="post" action="<?= $back ?>/drive-folder" data-busy="Making...">
+					<?= Csrf::field() ?>
+					<button class="btn btn-ghost btn-small">Make the Drive folder</button>
+				</form>
+			<?php endif; ?>
+		</div>
+		<label class="btn btn-primary files-pick">Add photos or PDFs
+			<input type="file" class="visually-hidden" multiple accept="image/*,.heic,.heif,application/pdf" data-files-input>
+		</label>
+		<ul class="plain small files-list" data-files-list aria-live="polite"></ul>
+		<p class="hint">Take photos or pick them from the phone. Photos go into a folder for today with your name (Photos <?= e(date('Y-m-d')) ?> <?= e((string) (App\Auth::user()['name'] ?? '')) ?>); PDFs go in the ticket's folder. <?= $t['drive_url'] ? '' : 'The ticket\'s folder is made with the first upload. ' ?>Nothing is kept on this server.</p>
+	</section>
+<?php elseif (App\Auth::isAdmin()): ?>
+	<section class="card files-card" id="files">
+		<h2>Photos and files</h2>
+		<p class="muted small">Adding photos to Google Drive from here needs Google Drive connected and the service folder set (<a href="/admin/google-drive">About &gt; Google Drive</a>). Only admins see this note.</p>
+	</section>
+<?php endif; ?>
+
 <section class="card task-strip" id="todos">
 	<div class="task-strip-head">
 		<h2>Tasks <span class="muted small">(<?= count($todos) ?> open)</span></h2>
@@ -281,3 +307,4 @@ foreach ($steps as $i => [, $done]) {
 </section>
 
 <script src="<?= asset('assets/js/service.js') ?>"></script>
+<script src="<?= asset('assets/js/service-files.js') ?>"></script>

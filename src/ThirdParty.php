@@ -30,6 +30,7 @@ final class ThirdParty
 		'proposal' => ['/admin/proposal-apis', 'Proposal APIs'],
 		'reference' => ['/admin/reference-jobs', 'Reference jobs'],
 		'ai' => ['/admin/ai-website', 'Website and AI'],
+		'drive' => ['/admin/google-drive', 'Google Drive'],
 	];
 
 	/** @return list<array{group:string, admin?:array{0:string,1:string}, services:list<array>}> */
@@ -96,6 +97,19 @@ final class ThirdParty
 				],
 			]],
 			['group' => 'Website requests and AI', 'admin' => self::ADMIN['ai'], 'services' => self::websiteAndAi()],
+			['group' => 'Files', 'admin' => self::ADMIN['drive'], 'services' => [
+				[
+					'name' => 'Google Drive', 'url' => 'https://developers.google.com/workspace/drive/api/guides/about-sdk',
+					'for' => 'Service ticket folders and the photos and PDFs added from a ticket; moves the folders of closed tickets and completed projects into their archive',
+					'interface' => 'Drive API v3 on the company shared drive, signed in as a Google Cloud service account',
+					'access' => 'Service account key in the server .env file, called from the server only', 'configured' => GoogleDrive::configured(),
+					'last' => null,
+					'storage' => [
+						['Folder links', 'The Drive folder link on each ticket and project, and the folder settings on the Google Drive page'],
+						['Files', 'Never stored here; each upload goes straight to Drive'],
+					],
+				],
+			]],
 			['group' => 'Software built into the server image', 'admin' => self::ADMIN['proposal'], 'services' => self::software()],
 			['group' => 'Code', 'services' => [
 				[

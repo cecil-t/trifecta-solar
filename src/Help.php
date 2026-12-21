@@ -38,6 +38,7 @@ final class Help
 		'monitor-apis'    => ['Monitor APIs', 'Admin', 'admin'],
 		'proposal-apis'   => ['Proposal APIs', 'Admin', 'admin'],
 		'ai-website'      => ['Website and AI', 'Admin', 'admin'],
+		'google-drive'    => ['Google Drive', 'Admin', 'admin'],
 		'reference-jobs'  => ['Reference jobs', 'Admin', 'admin'],
 		'display-links'   => ['Display links', 'Admin', 'admin'],
 	];
