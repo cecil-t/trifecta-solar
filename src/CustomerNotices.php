@@ -415,9 +415,11 @@ final class CustomerNotices
 			Activity::event('project', $projectId, self::OUTCOMES[$outcome] . ': ' . $lines);
 			// The typed note is the person's own words, so it goes in the log as their comment in full
 			// (shown under Comments only), with the cleared lines for context. A note sent with
-			// Customer notified is marked as a customer update, like the comment box's checkbox.
+			// Customer notified carries the Customer notified tag, like the comment box's checkbox,
+			// so only a Not notified note spells out its outcome.
 			if ($note !== null && $noteAsComment) {
-				Activity::comment('project', $projectId, self::OUTCOMES[$outcome] . ' (' . $lines . '): ' . $note, $outcome === 'notified');
+				$notified = $outcome === 'notified';
+				Activity::comment('project', $projectId, ($notified ? '' : self::OUTCOMES[$outcome] . ' ') . '(' . $lines . '): ' . $note, $notified);
 			}
 			Db::update('projects', $projectId, ['updated_at' => $now]);
 		});

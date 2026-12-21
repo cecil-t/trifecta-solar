@@ -23,6 +23,8 @@ namespace App;
  *   "warranties": [{"kind": "module_product", "provider": "Example Solar", "covers": "...",
  *                   "term_years": 25, "start_basis": "install", "note": "..."}]
  *                 add-only: a line with the same kind, provider and covers is left alone
+ *   "notified_comments": [1201, 1250]  log comment ids on this project to mark Customer notified
+ *                                      (only sets the mark, never clears it or changes the text)
  *
  * And a top-level "tickets" list links service tickets that have no project:
  *   "tickets": [{"ticket_number": "S26001", "project_number": "26001"}]
@@ -37,7 +39,7 @@ final class ProjectUpdater
 
 	private array $log = [];
 	private array $counts = ['filled' => 0, 'already' => 0, 'kept' => 0, 'missing' => 0, 'errors' => 0,
-		'sites_linked' => 0, 'warranties_added' => 0, 'tickets_linked' => 0];
+		'sites_linked' => 0, 'warranties_added' => 0, 'tickets_linked' => 0, 'comments_marked' => 0];
 
 	public function __construct(private bool $dryRun = false)
 	{
@@ -94,9 +96,15 @@ final class ProjectUpdater
 				}
 				continue;
 			}
+			if ($key === 'notified_comments') {
+				foreach (is_array($value) ? $value : [] as $commentId) {
+					$this->notifiedComment($p, (int) $commentId, $label);
+				}
+				continue;
+			}
 			if (!isset(self::FIELDS[$key])) {
 				$this->counts['errors']++;
-				$this->log[] = "  ! $label: unknown field \"$key\" (known: " . implode(', ', [...array_keys(self::FIELDS), 'warranty_program', 'monitor_site', 'warranties']) . ')';
+				$this->log[] = "  ! $label: unknown field \"$key\" (known: " . implode(', ', [...array_keys(self::FIELDS), 'warranty_program', 'monitor_site', 'warranties', 'notified_comments']) . ')';
 				continue;
 			}
 			[$column, $fieldLabel, $orgType] = self::FIELDS[$key];
@@ -126,6 +134,28 @@ final class ProjectUpdater
 			$this->counts['filled']++;
 			$this->log[] = "fill   $label: $fieldLabel = {$org['name']}";
 		}
+	}
+
+	/** Mark one of the project's log comments Customer notified (the green tag), when it is not already. */
+	private function notifiedComment(array $p, int $commentId, string $label): void
+	{
+		$c = Db::one("SELECT id, created_at, customer_notified FROM activity_log
+			WHERE id = ? AND entity_type = 'project' AND entity_id = ? AND kind = 'comment' AND deleted_at IS NULL", [$commentId, (int) $p['id']]);
+		if (!$c) {
+			$this->counts['missing']++;
+			$this->log[] = "skip   $label: no comment $commentId on this project";
+			return;
+		}
+		$when = fmt_dt((string) $c['created_at'], 'm/d/Y');
+		if ((int) $c['customer_notified'] === 1) {
+			$this->counts['already']++;
+			$this->log[] = "ok     $label: comment $commentId ($when) is already marked Customer notified";
+			return;
+		}
+		Db::update('activity_log', (int) $c['id'], ['customer_notified' => 1]);
+		Activity::event('project', (int) $p['id'], "Comment from $when marked Customer notified by import", null);
+		$this->counts['comments_marked']++;
+		$this->log[] = "mark   $label: comment $commentId ($when) marked Customer notified";
 	}
 
 	private function program(array $p, string $value, string $label): void
