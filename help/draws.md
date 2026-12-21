@@ -20,4 +20,4 @@ A salesperson on a draw is paid a steady amount every payroll instead of each co
 
 ## True-up
 
-Applies the advance to due jobs, oldest first, and can record any catch-up still owed as cash. Jobs paid off close their project's "Pay sales commission" step. Mark paid and that step also take a draw rep's balance from the advance first.
+Applies the advance to due jobs, the first job to come due first (by its PTO date, or its last payment when commission is due at final payment), and can record any catch-up still owed as cash. Jobs paid off close their project's "Pay sales commission" step. Mark paid and that step also take a draw rep's balance from the advance first.
