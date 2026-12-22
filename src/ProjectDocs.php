@@ -192,7 +192,10 @@ final class ProjectDocs
 						$queue[] = [(string) $f['id'], $depth === 0 ? (string) $f['name'] : $where . ' / ' . $f['name'], $depth + 1];
 					}
 				} elseif (!empty($f['md5Checksum'])) {
-					$out[(string) $f['md5Checksum']] ??= ['id' => (string) $f['id'], 'name' => (string) $f['name'], 'where' => $where];
+					$md5 = (string) $f['md5Checksum'];
+					if (!isset($out[$md5]) || $out[$md5]['where'] === 'the project folder') {
+						$out[$md5] = ['id' => (string) $f['id'], 'name' => (string) $f['name'], 'where' => $where]; // a filed copy wins over a loose one
+					}
 				}
 			}
 		}
@@ -303,7 +306,7 @@ final class ProjectDocs
 			. 'about_this_project: yes only when the names and address in the document match the project. Small differences are common and still count as a discrepancy to flag (another person in the household, such as Wayne Martin on a utility bill for a project under Nora Martin; an adjacent or slightly different house number; a different spelling): answer unsure and say exactly what differs in mismatch_reason. Answer no when it is plainly another customer or site. '
 			. 'names_seen and address_seen: the customer or account names and the site or service address the document shows, as written (empty when it shows none). '
 			. 'supersedes: for a planset or engineering letter, the IDs of files now in the Plan Set folder that this new one replaces (an older revision of the same document); otherwise empty. '
-			. 'comment: up to about four lines (roughly 450 characters, fewer when the document is simple) for the project log, written so someone who never opens the file knows what it says: who it is from and what it is; the specifics that matter (numbers, amounts, account or work order numbers, approved or required system size, conditions, what was found or failed); what it means for the project (what is now done, what is waiting and on whom); and anything with a date or deadline (an expiry, a form to sign, a fee to pay, a resubmittal). Facts from the document only, no filler. Use regular hyphens, never em dashes. '
+			. 'comment: up to about four lines (roughly 450 characters, fewer when the document is simple) for the project log, written so someone who never opens the file knows what it says: who it is from and what it is; the specifics that matter (numbers, amounts, account or work order numbers, approved or required system size, conditions, what was found or failed); what it means for the project (what is now done, what is waiting and on whom); and anything with a date or deadline (an expiry, a form to sign, a fee to pay, a resubmittal). Facts from the document only, no filler. Write about the document, never about your reading of it: no page counts, nothing about what you could or could not see, and no reasoning about which steps you did or did not mark. Use regular hyphens, never em dashes. '
 			. 'For a saved email, describe the email itself (its attachments are separate documents). '
 			. 'customer_action: what the customer must do, if the document asks something of them; else empty. Dates are YYYY-MM-DD.';
 	}
@@ -439,7 +442,7 @@ final class ProjectDocs
 			'ordered' => $changes((array) ($d['ordered'] ?? []), 'ordered_date'),
 			'notes' => $changes((array) ($d['notes'] ?? []), 'note'),
 			'supersedes' => in_array($type, ['planset', 'engineering'], true) ? $super : [],
-			'comment' => $text($d['comment'] ?? '', 600),
+			'comment' => self::sentences((string) ($d['comment'] ?? ''), 600),
 			'customer_action' => $text($d['customer_action'] ?? '', 400),
 		];
 	}
@@ -494,6 +497,20 @@ final class ProjectDocs
 			unset($h['rank']);
 			return $h;
 		}, array_slice($hits, 0, 3));
+	}
+
+	/** Text cut to whole sentences within $max characters (never mid-sentence), dashes made plain. */
+	private static function sentences(string $s, int $max): string
+	{
+		$s = trim(str_replace(["\u{2014}", "\u{2013}"], '-', $s));
+		if (mb_strlen($s) <= $max) {
+			return $s;
+		}
+		$cut = mb_substr($s, 0, $max);
+		if (preg_match('/^(.*[.!?])(?:\s|$)/su', $cut, $m) && mb_strlen($m[1]) >= $max / 3) {
+			return $m[1];
+		}
+		return rtrim((string) preg_replace('/\s+\S*$/u', '', $cut), ' ,;:') . '...';
 	}
 
 	/** The project's steps Claude may change: every step outside Payments. @return list<array> */
