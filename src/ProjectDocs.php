@@ -100,8 +100,10 @@ final class ProjectDocs
 			return ['ok' => false, 'error' => 'Upload a PDF, a photo, or an email saved as .eml (in Gmail: More, then Download message).'];
 		}
 
-		// Into the project folder first, so the file is safe in Drive whatever happens next
+		// Into the project folder first, so the file is safe in Drive whatever happens next; a file
+		// identical to one already in the project folder (same fingerprint) is not saved again
 		$batch = bin2hex(random_bytes(8));
+		$existing = self::projectFiles($folderId);
 		foreach ($items as $i => &$it) {
 			$k = BillReader::kind($it['bytes']);
 			if ($k === 'heic') {
@@ -117,6 +119,13 @@ final class ProjectDocs
 				'pdf' => 'application/pdf', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'heic' => 'image/heic',
 				default => 'application/octet-stream',
 			};
+			$it['md5'] = md5($it['bytes']);
+			$same = $it['source'] === 'email' ? null : ($existing[$it['md5']] ?? null); // an email's PDF is made fresh each time
+			if ($same) {
+				$it['duplicate'] = $same;
+				$it['drive_id'] = $same['id'];
+				continue;
+			}
 			$up = GoogleDrive::upload($folderId, $it['name'], $it['mime'], $it['bytes']);
 			if (!$up['ok']) {
 				return ['ok' => false, 'error' => ($i === 0 ? '' : $it['name'] . ': ') . $up['error']];
@@ -136,9 +145,12 @@ final class ProjectDocs
 				'suggestion' => $doc ? json_encode($doc, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : null,
 				'error' => $read['ok'] ? ($doc ? null : 'Claude did not describe this one.') : $read['error'],
 				'cost_usd' => round($per, 6), 'created_by' => Auth::id(),
+				'duplicate_of' => isset($it['duplicate']) ? json_encode($it['duplicate'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : null,
 			]);
 		}
-		Activity::event('project', $projectId, 'Uploaded ' . $items[0]['name'] . (count($items) > 1 ? ' with ' . (count($items) - 1) . ' attachment' . (count($items) > 2 ? 's' : '') : '') . ' to the Google Drive project folder, waiting for review');
+		$dupes = count(array_filter($items, static fn ($it) => isset($it['duplicate'])));
+		Activity::event('project', $projectId, 'Uploaded ' . $items[0]['name'] . (count($items) > 1 ? ' with ' . (count($items) - 1) . ' attachment' . (count($items) > 2 ? 's' : '') : '')
+			. ' for review' . ($dupes ? ' (' . ($dupes === count($items) ? 'already in the project folder, not saved again' : $dupes . ' already in the project folder, not saved again') . ')' : ''));
 		return ['ok' => true, 'count' => count($items), 'read' => $read['ok']];
 	}
 
@@ -155,6 +167,36 @@ final class ProjectDocs
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Files in the project folder, its subfolders and theirs (such as Plan Set / Old), by content
+	 * fingerprint: md5 => [id, name, where]. Drive gives the fingerprint for uploaded files.
+	 * @return array<string, array{id:string, name:string, where:string}>
+	 */
+	private static function projectFiles(string $rootId): array
+	{
+		$out = [];
+		$queue = [[$rootId, 'the project folder', 0]];
+		$calls = 0;
+		while ($queue && $calls < 40) {
+			[$id, $where, $depth] = array_shift($queue);
+			$list = GoogleDrive::children($id);
+			$calls++;
+			if (!$list['ok']) {
+				continue;
+			}
+			foreach ($list['files'] as $f) {
+				if (($f['mimeType'] ?? '') === GoogleDrive::FOLDER) {
+					if ($depth < 2) {
+						$queue[] = [(string) $f['id'], $depth === 0 ? (string) $f['name'] : $where . ' / ' . $f['name'], $depth + 1];
+					}
+				} elseif (!empty($f['md5Checksum'])) {
+					$out[(string) $f['md5Checksum']] ??= ['id' => (string) $f['id'], 'name' => (string) $f['name'], 'where' => $where];
+				}
+			}
+		}
+		return $out;
 	}
 
 	/** "2026-12-18" from an email's Date header, or "" */
@@ -375,8 +417,9 @@ final class ProjectDocs
 		$type = isset(self::TYPES[$d['doc_type'] ?? '']) ? (string) $d['doc_type'] : 'other';
 		$planIds = array_column($planFiles, 'name', 'id');
 		$super = [];
+		$planMd5 = array_column($planFiles, 'md5Checksum', 'id');
 		foreach ((array) ($d['supersedes'] ?? []) as $id) {
-			if (isset($planIds[$id]) && $id !== ($item['drive_id'] ?? '')) {
+			if (isset($planIds[$id]) && $id !== ($item['drive_id'] ?? '') && ($planMd5[$id] ?? '') !== ($item['md5'] ?? '')) {
 				$super[$id] = $planIds[$id];
 			}
 		}
@@ -545,6 +588,7 @@ final class ProjectDocs
 			WHERE u.project_id = ? AND u.status = 'pending' ORDER BY u.created_at DESC, u.id", [$projectId]);
 		foreach ($rows as &$r) {
 			$r['s'] = $r['suggestion'] ? (array) json_decode((string) $r['suggestion'], true) : null;
+			$r['dup'] = $r['duplicate_of'] ? (array) json_decode((string) $r['duplicate_of'], true) : null;
 		}
 		return $rows;
 	}
@@ -567,13 +611,16 @@ final class ProjectDocs
 		$phase = Tasks::status($p, Tasks::forProjects([$pid])[$pid] ?? [])['phase'];
 		$key = self::folderKey($type, (string) ($s['photo_stage'] ?? ''), $phase);
 
-		// 1. File it
-		$target = self::findFolder($p, $key, true);
+		// 1. File it (an exact duplicate is already filed, so no folder is made for it)
+		$target = $u['duplicate_of'] ? ['id' => '', 'name' => ''] : self::findFolder($p, $key, true);
 		if (!$target) {
 			return ['ok' => false, 'error' => 'The ' . (self::FOLDERS[$key] ?? 'project') . ' folder could not be found or made in Google Drive. Check the project\'s Drive link.'];
 		}
 		$where = $key === 'root' ? 'the project folder' : $target['name'];
-		if ($u['drive_file_id']) {
+		$dup = $u['duplicate_of'] ? (array) json_decode((string) $u['duplicate_of'], true) : null;
+		if ($dup) {
+			$where = (string) $dup['where']; // the same file is already filed; leave it where it is
+		} elseif ($u['drive_file_id']) {
 			$got = GoogleDrive::get((string) $u['drive_file_id']);
 			if (!$got['ok']) {
 				return ['ok' => false, 'error' => $got['error']];
@@ -586,7 +633,9 @@ final class ProjectDocs
 				}
 			}
 		}
-		$log = ['Filed ' . $u['file_name'] . ' in ' . $where . ' (' . explode(':', self::TYPES[$type][0])[0] . ')'];
+		$log = [$dup
+			? $u['file_name'] . ' is already in ' . $where . ' as ' . $dup['name'] . ' (the exact same file), so it was not saved again'
+			: 'Filed ' . $u['file_name'] . ' in ' . $where . ' (' . explode(':', self::TYPES[$type][0])[0] . ')'];
 
 		// 2. Superseded plan set files into Plan Set / Old
 		$moveOld = array_intersect_key((array) ($s['supersedes'] ?? []), array_flip(array_map('strval', (array) ($post['supersede'] ?? []))));
@@ -651,7 +700,7 @@ final class ProjectDocs
 		}
 		Activity::event('project', $pid, implode('. ', $log));
 		Db::update('project_uploads', $uploadId, ['status' => 'applied', 'resolved_by' => Auth::id(), 'resolved_at' => now_utc()]);
-		return ['ok' => true, 'message' => 'Filed in ' . $where . ($changed ? ', ' . $changed . ' step change' . ($changed === 1 ? '' : 's') : '') . '.'];
+		return ['ok' => true, 'message' => ($dup ? 'Already in ' . $where . ', not saved again' : 'Filed in ' . $where) . ($changed ? ', ' . $changed . ' step change' . ($changed === 1 ? '' : 's') : '') . '.'];
 	}
 
 	public static function discard(int $uploadId): bool
@@ -661,7 +710,9 @@ final class ProjectDocs
 			return false;
 		}
 		Db::update('project_uploads', $uploadId, ['status' => 'discarded', 'resolved_by' => Auth::id(), 'resolved_at' => now_utc()]);
-		Activity::event('project', (int) $u['project_id'], 'Left ' . $u['file_name'] . ' in the project folder without filing it (discarded the review)');
+		Activity::event('project', (int) $u['project_id'], $u['duplicate_of']
+			? 'Discarded the review of ' . $u['file_name'] . ' (the same file was already in the project folder; nothing was saved)'
+			: 'Left ' . $u['file_name'] . ' in the project folder without filing it (discarded the review)');
 		return true;
 	}
 }

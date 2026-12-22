@@ -17,7 +17,7 @@ final class GoogleDrive
 	public static string $upload = 'https://www.googleapis.com/upload/drive/v3/files';
 	public const SCOPE = 'https://www.googleapis.com/auth/drive';
 	public const FOLDER = 'application/vnd.google-apps.folder';
-	public const FIELDS = 'id,name,mimeType,parents,driveId,trashed,webViewLink';
+	public const FIELDS = 'id,name,mimeType,parents,driveId,trashed,webViewLink,md5Checksum';
 
 	private static ?array $key = null;
 	private static ?string $token = null;

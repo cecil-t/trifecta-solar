@@ -65,7 +65,7 @@ final class ProjectDocsController
 		set_time_limit(120);
 		if (($_POST['action'] ?? '') === 'discard') {
 			if (ProjectDocs::discard($uploadId)) {
-				flash('success', 'Discarded. The file stays in the project folder.');
+				flash('success', 'Discarded.');
 			}
 			redirect('/projects/' . $id . '#uploads');
 		}

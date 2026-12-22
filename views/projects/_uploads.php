@@ -61,6 +61,9 @@ $refLabels = $uploads ? array_column(ProjectDocs::steps($pid), 'ref_label', 'id'
 				<?php if ($u['source'] !== 'upload'): ?><span class="chip"><?= $u['source'] === 'email' ? 'Email' : 'Attachment' ?></span><?php endif; ?>
 				<span class="muted small"><?= e((string) ($u['user_name'] ?? '')) ?> &middot; <?= e(fmt_dt($u['created_at'])) ?></span>
 			</div>
+			<?php if ($u['dup']): ?>
+				<p class="upload-dup"><strong>This <em>exact</em> file is already in <?= e((string) $u['dup']['where']) ?></strong> as <?= e((string) $u['dup']['name']) ?>, so it was not saved again. Apply makes the changes below and leaves that file where it is.</p>
+			<?php endif; ?>
 			<?php if ($u['error']): ?><p class="text-orange small"><?= e(rtrim((string) $u['error'], '.')) ?>. Pick what it is and Apply to file it.</p><?php endif; ?>
 			<?php if ($s && $s['title'] !== ''): ?><p class="upload-title"><?= e($s['title']) ?><?= $s['document_date'] ? ' <span class="muted">(' . e(fmt_date($s['document_date'])) . ')</span>' : '' ?></p><?php endif; ?>
 			<?php if ($s && $s['about'] !== 'yes'): ?>
