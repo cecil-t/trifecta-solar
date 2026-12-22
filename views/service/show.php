@@ -23,6 +23,14 @@ foreach ($steps as $i => [, $done]) {
 	}
 }
 ?>
+<div class="topbar-pin" id="topbar-pin" hidden>
+	<button type="button" class="topbar-pin-inner" title="Back to the top">
+		<span class="pnum"><?= e($t['ticket_number']) ?></span>
+		<strong class="topbar-pin-name"><?= e($t['customer_name'] ?? '') ?></strong>
+		<?= Service::chip($t) ?>
+		<?php if (trim((string) $t['site_city']) !== ''): ?><span class="topbar-pin-addr"><?= e(trim((string) $t['site_city'])) ?></span><?php endif; ?>
+	</button>
+</div>
 <div class="project-head">
 	<div>
 		<a href="<?= e($listUrl) ?>" class="back">&larr; <?= str_starts_with($listUrl, '/search') ? 'Search results' : 'Service' ?></a>
