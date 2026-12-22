@@ -32,6 +32,16 @@
 		};
 	};
 
+	// The ticket's folder was just made (or found): its links show at once, Make the Drive folder goes
+	const showFolder = (href) => {
+		if (!/^https:\/\/drive\.google\.com\//.test(href)) return;
+		document.querySelectorAll('[data-drive-link]').forEach((a) => {
+			a.href = href;
+			a.hidden = false;
+		});
+		document.querySelectorAll('[data-drive-make], [data-drive-made-note]').forEach((el) => el.remove());
+	};
+
 	const send = (file, note, set) => new Promise((resolve) => {
 		const fd = new FormData();
 		fd.append('_csrf', csrf);
@@ -110,6 +120,7 @@
 			if (r) {
 				if (r.photo) { photos++; } else { others++; }
 				folderUrl = r.folder_url || folderUrl;
+				if (r.ticket_folder_url) showFolder(r.ticket_folder_url);
 			} else {
 				failed++;
 			}

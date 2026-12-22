@@ -35,7 +35,9 @@ foreach ($steps as $i => [, $done]) {
 	</div>
 	<div class="head-actions">
 		<?php if ($drive = safe_url($t['drive_url'])): ?>
-			<a href="<?= e($drive) ?>" target="_blank" rel="noopener" class="btn btn-secondary">Google Drive service folder &#8599;</a>
+			<a href="<?= e($drive) ?>" target="_blank" rel="noopener" class="btn btn-secondary" data-drive-link>Google Drive service folder &#8599;</a>
+		<?php elseif (\App\DriveFiles::uploadsReady()): ?>
+			<a href="#files" target="_blank" rel="noopener" class="btn btn-secondary" data-drive-link hidden>Google Drive service folder &#8599;</a>
 		<?php endif; ?>
 		<?php if ($monitoring = safe_url($t['monitoring_url'])): ?>
 			<a href="<?= e($monitoring) ?>" target="_blank" rel="noopener" class="btn btn-secondary">Monitoring portal &#8599;</a>
@@ -170,9 +172,10 @@ foreach ($steps as $i => [, $done]) {
 		<div class="task-strip-head">
 			<h2>Photos and files</h2>
 			<?php if ($drive = safe_url($t['drive_url'])): ?>
-				<a href="<?= e($drive) ?>" target="_blank" rel="noopener" class="btn btn-ghost btn-small">Open the Drive folder &#8599;</a>
+				<a href="<?= e($drive) ?>" target="_blank" rel="noopener" class="btn btn-ghost btn-small" data-drive-link>Open the Drive folder &#8599;</a>
 			<?php else: ?>
-				<form method="post" action="<?= $back ?>/drive-folder" data-busy="Making...">
+				<a href="#files" target="_blank" rel="noopener" class="btn btn-ghost btn-small" data-drive-link hidden>Open the Drive folder &#8599;</a>
+				<form method="post" action="<?= $back ?>/drive-folder" data-busy="Making..." data-drive-make>
 					<?= Csrf::field() ?>
 					<button class="btn btn-ghost btn-small">Make the Drive folder</button>
 				</form>
@@ -182,7 +185,7 @@ foreach ($steps as $i => [, $done]) {
 			<input type="file" class="visually-hidden" multiple accept="image/*,.heic,.heif,application/pdf" data-files-input>
 		</label>
 		<ul class="plain small files-list" data-files-list aria-live="polite"></ul>
-		<p class="hint">Take photos or pick them from the phone. Photos go into a folder for today with your name (Photos <?= e(date('Y-m-d')) ?> <?= e((string) (App\Auth::user()['name'] ?? '')) ?>); PDFs go in the ticket's folder. <?= $t['drive_url'] ? '' : 'The ticket\'s folder is made with the first upload. ' ?>Nothing is kept on this server.</p>
+		<p class="hint">Take photos or pick them from the phone. Photos go into a folder for today with your name (Photos <?= e(date('Y-m-d')) ?> <?= e((string) (App\Auth::user()['name'] ?? '')) ?>); PDFs go in the ticket's folder. <?= $t['drive_url'] ? '' : '<span data-drive-made-note>The ticket\'s folder is made with the first upload. </span>' ?>Nothing is kept on this server.</p>
 	</section>
 <?php elseif (App\Auth::isAdmin()): ?>
 	<section class="card files-card" id="files">

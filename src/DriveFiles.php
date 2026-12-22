@@ -118,7 +118,7 @@ final class DriveFiles
 	 * One uploaded file ($_FILES entry) into the ticket's folder: photos into the uploader's
 	 * Photos folder for the day, PDFs into the ticket folder itself. HEIC photos become JPEG.
 	 * Nothing is kept here.
-	 * @return array{ok:bool, name?:string, photo?:bool, folder_url?:string, error?:string}
+	 * @return array{ok:bool, name?:string, photo?:bool, folder_url?:string, ticket_folder_url?:string, error?:string}
 	 */
 	public static function upload(int $ticketId, array $file, string $who, string $date): array
 	{
@@ -163,7 +163,8 @@ final class DriveFiles
 		if (!$up['ok']) {
 			return ['ok' => false, 'error' => $up['error']];
 		}
-		return ['ok' => true, 'name' => (string) $up['file']['name'], 'photo' => $photo, 'folder_url' => GoogleDrive::folderUrl($parent)];
+		return ['ok' => true, 'name' => (string) $up['file']['name'], 'photo' => $photo, 'folder_url' => GoogleDrive::folderUrl($parent),
+			'ticket_folder_url' => (string) $folder['url']];
 	}
 
 	/** The ticket log line for a finished batch from the Add photos button. */
