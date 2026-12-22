@@ -2460,3 +2460,6 @@ label.radio-line input { width: 1rem; margin: 0 .55rem 0 0; vertical-align: -.1r
 .upload-comment textarea { width: 100%; }
 .upload-change input.upload-note-input { flex: 1 1 18rem; max-width: 30rem; }
 .upload-dup { margin: 0; padding: .45rem .7rem; border-radius: 8px; background: #fff4d6; color: #6b4b00; }
+.files-staged { margin: .6rem 0 0; }
+.files-staged li { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; padding: .2rem 0; overflow-wrap: anywhere; }
+.uploads-card [data-files-stage-row] { margin-top: .6rem; }

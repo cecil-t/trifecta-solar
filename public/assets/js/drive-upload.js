@@ -97,12 +97,38 @@
 		list.append(li);
 	};
 
-	input.addEventListener('change', async () => {
-		if (busy || !input.files || !input.files.length) return;
+	// Projects stage the chosen files first, so a note can be typed before anything is sent
+	const stagedList = box.querySelector('[data-files-staged]');
+	const stageRow = box.querySelector('[data-files-stage-row]');
+	const sendBtn = box.querySelector('[data-files-send]');
+	let staged = [];
+	const renderStaged = () => {
+		stagedList.replaceChildren();
+		staged.forEach((f, i) => {
+			const li = document.createElement('li');
+			const n = document.createElement('span');
+			n.className = 'files-name';
+			n.textContent = f.name;
+			const size = document.createElement('span');
+			size.className = 'muted';
+			size.textContent = ' ' + (f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB') + ' ';
+			const rm = document.createElement('button');
+			rm.type = 'button';
+			rm.className = 'btn btn-ghost btn-small';
+			rm.textContent = 'Remove';
+			rm.setAttribute('aria-label', 'Remove ' + f.name);
+			rm.addEventListener('click', () => { staged.splice(i, 1); renderStaged(); });
+			li.append(n, size, rm);
+			stagedList.append(li);
+		});
+		stagedList.hidden = stageRow.hidden = staged.length === 0;
+		sendBtn.textContent = staged.length > 1 ? 'Upload and read ' + staged.length + ' files' : 'Upload and read';
+	};
+
+	const run = async (files) => {
+		if (busy || !files.length) return;
 		busy = true;
 		pick.classList.add('is-busy');
-		const files = Array.from(input.files);
-		input.value = '';
 		const note = noteInput ? noteInput.value.trim() : '';
 		const jobs = files.map((f) => ({ file: f, set: line(f.name) }));
 		let photos = 0;
@@ -127,6 +153,7 @@
 		}
 		busy = false;
 		pick.classList.remove('is-busy');
+		if (sendBtn) sendBtn.disabled = false;
 		if (photos + others === 0) return;
 		if (reload) {
 			if (noteInput) noteInput.value = '';
@@ -147,5 +174,28 @@
 			return;
 		}
 		finish(photos, others, folderUrl);
+	};
+
+	input.addEventListener('change', () => {
+		if (!input.files || !input.files.length) return;
+		const files = Array.from(input.files);
+		input.value = '';
+		if (stagedList) {
+			staged = staged.concat(files);
+			renderStaged();
+			if (noteInput) noteInput.focus();
+			return;
+		}
+		run(files);
 	});
+	if (sendBtn) {
+		sendBtn.addEventListener('click', () => {
+			if (busy || !staged.length) return;
+			const files = staged;
+			staged = [];
+			renderStaged();
+			sendBtn.disabled = true;
+			run(files);
+		});
+	}
 })();

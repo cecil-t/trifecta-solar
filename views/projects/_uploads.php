@@ -33,16 +33,18 @@ $refLabels = $uploads ? array_column(ProjectDocs::steps($pid), 'ref_label', 'id'
 	<?php elseif (!$hasFolder): ?>
 		<p class="muted small">Add this project's Google Drive folder link on the <a href="/projects/<?= $pid ?>/edit">Edit</a> page to upload files here.</p>
 	<?php else: ?>
-		<div class="upload-row">
-			<label class="btn btn-primary files-pick">Upload file
-				<input type="file" class="visually-hidden" multiple accept="application/pdf,.pdf,image/*,.heic,.heif,.eml,message/rfc822" data-files-input>
-			</label>
+		<label class="btn btn-secondary files-pick">Choose files
+			<input type="file" class="visually-hidden" multiple accept="application/pdf,.pdf,image/*,.heic,.heif,.eml,message/rfc822" data-files-input>
+		</label>
+		<ul class="plain small files-staged" data-files-staged hidden></ul>
+		<div class="upload-row" data-files-stage-row hidden>
 			<label class="upload-note"><span>Note for Claude <span class="muted">(optional)</span></span>
 				<input type="text" maxlength="500" data-files-note placeholder="e.g. Revised planset, or the customer's signed copy">
 			</label>
+			<button type="button" class="btn btn-primary" data-files-send>Upload and read</button>
 		</div>
 		<ul class="plain small files-list" data-files-list aria-live="polite"></ul>
-		<p class="hint">A PDF, a photo, or an email saved from Gmail (More, then Download message). It goes into the project's Drive folder now; Claude reads it, and nothing else changes until you Apply below.</p>
+		<p class="hint">PDFs, photos, or emails saved from Gmail (More, then Download message). Choose one or more, add a note if it helps, then Upload and read. Each goes into the project's Drive folder and Claude reads it; nothing else changes until you Apply below.</p>
 	<?php endif; ?>
 
 	<?php foreach ($uploads as $u): $s = $u['s']; $type = $s['type'] ?? 'other'; ?>
