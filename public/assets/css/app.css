@@ -127,6 +127,7 @@ p { margin: 0 0 .75rem; }
 .chip-blue { background: var(--blue-50); color: var(--blue); }
 .chip-orange { background: var(--orange-50); color: #a5620a; }
 .chip-purple { background: #efe8f7; color: #5b3a8a; }
+.chip-billable { background: #6a3fa0; color: #fff; }
 
 /* ---------- forms ---------- */
 .stack { display: flex; flex-direction: column; gap: .85rem; }

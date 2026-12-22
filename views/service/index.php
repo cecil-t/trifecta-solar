@@ -57,7 +57,7 @@ $cols = 10;
 					<div class="muted small"><?= e($t['site_city'] ?? '') ?><?= $t['project_number'] ? ' &middot; ' . e($t['project_number']) : ((string) $t['trifecta_install'] === '0' ? ' &middot; not our install' : '') ?></div>
 				</td>
 				<td class="small cell-desc"><?= e(mb_strimwidth((string) $t['description'], 0, 110, '...')) ?></td>
-				<td class="small"><?= e(Service::COVERAGE[$t['coverage']] ?? '') ?></td>
+				<td class="small"><?php if ($t['coverage'] === 'billable'): ?><span class="chip chip-billable">Billable</span><?php else: ?><?= e(Service::COVERAGE[$t['coverage']] ?? '') ?><?php endif; ?></td>
 				<td class="num"><?= (int) $t['trips'] ?: '' ?></td>
 				<td class="num"><?= (float) $t['man_hours'] ? e(Service::hours((float) $t['man_hours'])) : '' ?></td>
 				<td class="num"><?= $t['bill_amount_cents'] !== null ? e(App\Projects::money((int) $t['bill_amount_cents'])) : '' ?></td>

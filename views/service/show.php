@@ -37,7 +37,7 @@ foreach ($steps as $i => [, $done]) {
 		<h1><span class="pnum"><?= e($t['ticket_number']) ?></span> <?= e($t['customer_name'] ?? '') ?><?= help_link('service') ?></h1>
 		<div class="badges">
 			<?= Service::chip($t) ?>
-			<?php if ($t['coverage']): ?><span class="chip"><?= e(Service::COVERAGE[$t['coverage']]) ?></span><?php endif; ?>
+			<?php if ($t['coverage']): ?><span class="chip<?= $t['coverage'] === 'billable' ? ' chip-billable' : '' ?>"><?= e(Service::COVERAGE[$t['coverage']]) ?></span><?php endif; ?>
 			<?php if ((string) $t['trifecta_install'] === '0'): ?><span class="chip chip-purple">Not our install</span><?php endif; ?>
 		</div>
 	</div>
