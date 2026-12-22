@@ -193,7 +193,7 @@ foreach ($steps as $i => [, $done]) {
 			<input type="file" class="visually-hidden" multiple accept="image/*,.heic,.heif,application/pdf" data-files-input>
 		</label>
 		<ul class="plain small files-list" data-files-list aria-live="polite"></ul>
-		<p class="hint">Take photos or pick them from the phone. Photos go into a folder for today with your name (Photos <?= e(date('Y-m-d')) ?> <?= e((string) (App\Auth::user()['name'] ?? '')) ?>); PDFs go in the ticket's folder. <?= $t['drive_url'] ? '' : '<span data-drive-made-note>The ticket\'s folder is made with the first upload. </span>' ?>Nothing is kept on this server.</p>
+		<p class="hint">Take photos or pick them from the phone. Photos go into a folder with today's date and your name; PDFs go in the ticket's folder. <?= $t['drive_url'] ? '' : '<span data-drive-made-note>The ticket\'s folder is made with the first upload. </span>' ?>Nothing is kept on this server.</p>
 	</section>
 <?php elseif (App\Auth::isAdmin()): ?>
 	<section class="card files-card" id="files">
