@@ -10,7 +10,7 @@ Internal project, service and task tracker for Trifecta Solar. It replaces the P
 ## Features
 
 - **Sign-in:** email and password (Argon2id, 8+ characters with upper, lower, number and symbol). Logins are per device and never expire; users sign out their own devices, admins can sign out anyone. First-run setup page, admin user management, and My account (initials, password, devices).
-- **Dashboard:** phase counts, my Tasks, "My open items" (project steps you own that are actionable now, grouped by project) and a 5-day forecast (Open-Meteo) for the location set in `.env`.
+- **Dashboard:** phase counts, "Project flags" (the project page's flags across projects: customer updates waiting, overdue tasks, missed targets), my Tasks and a 5-day forecast (Open-Meteo) for the location set in `.env`.
 - **Help:** a "?" beside each page's title slides that page's help in from the right (one short page per section and list, plain Markdown in `help/`, listed in `App\Help::TOPICS`); all topics are under the user menu > Help (`/help`).
 - **Search:** a box in the top bar finds projects and service tickets together (names, customer, numbers, municipality, ticket problem and address). One match opens it directly; back links return to the results.
 - **Sales** (draft, replacing the Master Buildsheet spreadsheet; code and URLs say presales):

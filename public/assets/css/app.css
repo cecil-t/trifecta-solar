@@ -2220,6 +2220,10 @@ input.is-auto, select.is-auto { background: #fff7dd; border-color: #e7b84a; box-
 .dash-notify .notify-proj:last-child { border-bottom: 0; }
 .dash-notify .notify-list li { border-bottom: 0; padding: .15rem 0 .15rem .9rem; font-size: .9rem; }
 .notify-chip { margin-left: .35rem; }
+.flag-proj-head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; }
+.flag-kind { flex: none; min-width: 3.4rem; font-size: .7rem; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.dash-flag-links { display: flex; gap: .8rem; }
+@media (max-width: 600px) { .dash-flags .flag-kind { flex-basis: 100%; } }
 .notify-card .task-strip-head { flex-wrap: wrap; row-gap: .2rem; }
 .notify-card .task-strip-head h2 { white-space: nowrap; }
 .overdue-card { border-left-color: var(--orange); }

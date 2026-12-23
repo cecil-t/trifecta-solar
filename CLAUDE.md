@@ -32,10 +32,10 @@ Read README.md for the feature list and layout. This file covers how to work in 
   - Validate input on the server in each controller's `input()`; SQL uses `?` placeholders only; every POST carries `Csrf::field()`.
   - Return paths from `back` parameters go through `local_path()`.
 - Inputs whose unit invites a decimal slip (percent typed as a fraction, dollars in a cents field, cents in a $/W field) get an entry in `App\UnitGuard::FIELDS` with the believable range, checked on save. New fields like that get one too.
-- UI wording: "Completed" (never "Done" or "Archived"), "Tasks" for to-dos, and "Open items" for project steps on the dashboard. Service tickets are the exception: "Work complete" means the job is done, "Closed" means the ticket is (Greg, 2026-11-30).
+- UI wording: "Completed" (never "Done" or "Archived"), "Tasks" for to-dos, and "Project flags" for the dashboard card of customer updates, overdue tasks and missed targets. Service tickets are the exception: "Work complete" means the job is done, "Closed" means the ticket is (Greg, 2026-11-30).
 - Search on Projects, Service and Tasks always switches to the All tab.
 - In-app help: `help/<slug>.md` (short, one screen or a little more; `## ` headings, `- ` bullets, `**bold**`, links to app paths only), registered in `App\Help::TOPICS`, shown by `help_link('<slug>')` inside a page's `<h1>`. Greg asks when he wants the help updated; when a change makes a help page wrong, say so in the reply.
-- Open items rules live in `Tasks::openItemsFor`: phase reached, target date within 30 days, or next payment. Then:
+- Open items (no longer on the dashboard since 2026-12-22; `Tasks::openItemsFor` is kept but unused) rules: phase reached, target date within 30 days, or next payment. Then:
   - R1 hides earlier-phase leftovers.
   - R2 treats a step as done when a later step of its task is done (`Tasks::IMPLIED_BY`).
   - R4 collapses grouped tasks (`Tasks::GROUPED`).

@@ -46,25 +46,28 @@
 </div>
 <?php endif; ?>
 
-<?php if ($notices):
-	$noticeGroups = [];
-	foreach ($notices as $n) {
-		$noticeGroups[(int) $n['project_id']] ??= ['number' => $n['project_number'], 'name' => $n['project_name'], 'items' => []];
-		$noticeGroups[(int) $n['project_id']]['items'][] = $n;
-	}
-	$me = (int) App\Auth::id();
-?>
-<section class="card mt dash-notify notify-card" id="customer-updates">
+<?php if ($flags): ?>
+<section class="card mt dash-notify dash-flags notify-card" id="project-flags">
 	<div class="card-head card-head-plain">
-		<h2>Notify customer <span class="muted small">(<?= count($noticeGroups) ?> project<?= count($noticeGroups) === 1 ? '' : 's' ?>)</span></h2>
-		<a href="/projects?phase=notify" class="small">On the Projects list</a>
+		<h2>Project flags <span class="muted small">(<?= count($flags) ?> project<?= count($flags) === 1 ? '' : 's' ?>)</span></h2>
+		<span class="dash-flag-links small"><a href="/projects?phase=notify">Notify</a> <a href="/projects?phase=overdue">Overdue</a></span>
 	</div>
-	<?php foreach ($noticeGroups as $pid => $g): ?>
+	<?php foreach ($flags as $g): ?>
 		<div class="notify-proj">
-			<a href="/projects/<?= (int) $pid ?>#customer-updates"><strong><?= e($g['number']) ?></strong> <?= e($g['name']) ?></a>
+			<div class="flag-proj-head">
+				<a href="/projects/<?= (int) $g['pid'] ?>"><strong><?= e($g['number']) ?></strong> <?= e($g['name']) ?></a>
+				<?php if ($g['notices']): ?><a href="/projects/<?= (int) $g['pid'] ?>#customer-updates" class="chip chip-red">Notify customer (<?= count($g['notices']) ?>)</a><?php endif; ?>
+				<?php if ($g['todos']): ?><a href="/projects/<?= (int) $g['pid'] ?>#overdue" class="chip chip-red">Overdue task (<?= count($g['todos']) ?>)</a><?php endif; ?>
+				<?php if ($g['missed']): ?><a href="/projects/<?= (int) $g['pid'] ?>#overdue" class="chip <?= $g['late'] ? 'chip-red' : 'chip-orange' ?>">Missed target (<?= count($g['missed']) ?>)</a><?php endif; ?>
+			</div>
 			<ul class="notify-list">
-				<?php foreach ($g['items'] as $n): $mine = $n['owner_id'] !== null && (int) $n['owner_id'] === $me; ?>
-					<li class="<?= $mine ? 'is-mine' : '' ?>"><span class="notify-text"><?= e(App\CustomerNotices::line($n)) ?></span><?php if ($n['owner_initials'] || $n['owner_name']): ?><span class="notify-owner" title="Assigned to"><?= e($n['owner_initials'] ?: $n['owner_name']) ?></span><?php endif; ?></li>
+				<?php foreach ($g['notices'] as $n): ?>
+					<li class="<?= $n['mine'] ? 'is-mine' : '' ?>"><span class="overdue-item"><span class="flag-kind">Notify</span><a href="/projects/<?= (int) $g['pid'] ?>#customer-updates" class="notify-text"><?= e($n['text']) ?></a></span><?php if ($n['owner'] !== ''): ?><span class="notify-owner" title="Assigned to <?= e($n['owner_name']) ?>"><?= e($n['owner']) ?></span><?php endif; ?></li>
+				<?php endforeach; ?>
+				<?php foreach (['todos' => 'Task', 'missed' => 'Target'] as $kind => $label): ?>
+					<?php foreach ($g[$kind] as $o): ?>
+						<li class="<?= $o['mine'] ? 'is-mine' : '' ?>"><span class="overdue-item"><span class="flag-kind"><?= $label ?></span><a href="<?= e($o['href']) ?>" class="notify-text"><?= e($o['text']) ?></a><span class="overdue-when<?= $o['late'] ? ' is-late' : '' ?>"><?= e($o['when']) ?></span></span><?php if ($o['owner'] !== ''): ?><span class="notify-owner" title="Assigned to <?= e($o['owner_name']) ?>"><?= e($o['owner']) ?></span><?php endif; ?></li>
+					<?php endforeach; ?>
 				<?php endforeach; ?>
 			</ul>
 		</div>
@@ -81,58 +84,6 @@
 		<p class="muted small">Nothing on your list.</p>
 	<?php else: ?>
 		<?= App\View::partial('tasks/_list', ['rows' => $myTasks, 'back' => '/#my-tasks', 'showAssignee' => false]) ?>
-	<?php endif; ?>
-</section>
-
-<?php
-// Group open items by project: one summary row each, items revealed on click.
-$today = date('Y-m-d');
-$byProject = [];
-foreach ($items as $i) {
-	$g = &$byProject[(int) $i['pid']];
-	$g ??= ['pid' => (int) $i['pid'], 'number' => $i['project_number'], 'name' => $i['project_name'], 'items' => [], 'overdue' => 0, 'unanswered' => 0, 'next' => null];
-	$g['items'][] = $i;
-	if ($i['target_date'] && $i['target_date'] < $today) { $g['overdue']++; }
-	if ($i['needed'] === null) { $g['unanswered']++; }
-	if ($i['target_date'] && ($g['next'] === null || $i['target_date'] < $g['next'])) { $g['next'] = $i['target_date']; }
-	unset($g);
-}
-usort($byProject, static fn ($a, $b) => [$b['overdue'] > 0, $a['next'] === null, $a['next'], $a['number']] <=> [$a['overdue'] > 0, $b['next'] === null, $b['next'], $b['number']]);
-?>
-<section class="card card-flush card-sticky-head mt">
-	<div class="card-head">
-		<h2>My open items <span class="muted small">(<?= count($items) ?> on <?= count($byProject) ?> project<?= count($byProject) === 1 ? '' : 's' ?>)</span></h2>
-		<span class="muted small">Project tasks you own that are actionable now: the project has reached that phase, the target date is within 30 days, or it is the next payment. Steps from a phase the project has moved past are left out. Click a project to see its items.</span>
-	</div>
-	<?php if (!$items): ?>
-		<p class="empty">Nothing open with your name on it.</p>
-	<?php else: ?>
-		<table class="table table-open">
-			<thead><tr><th>Project</th><th class="num">Open</th><th class="num">Overdue</th><th class="num">Needs answer</th><th>Next target</th></tr></thead>
-			<?php foreach ($byProject as $g): ?>
-				<tbody class="open-group">
-					<tr class="open-head">
-						<td><span class="year-caret">&#9656;</span> <strong><?= e($g['number']) ?></strong> <?= e($g['name']) ?> <a href="/projects/<?= (int) $g['pid'] ?>" class="open-link">Open project &rsaquo;</a></td>
-						<td class="num"><?= count($g['items']) ?></td>
-						<td class="num <?= $g['overdue'] ? 'text-red' : '' ?>"><?= $g['overdue'] ?: '' ?></td>
-						<td class="num"><?= $g['unanswered'] ?: '' ?></td>
-						<td class="<?= $g['next'] && $g['next'] < $today ? 'text-red' : '' ?>"><?= e(fmt_date($g['next'])) ?></td>
-					</tr>
-				</tbody>
-				<tbody class="open-items" hidden>
-				<?php foreach ($g['items'] as $i): $overdue = $i['target_date'] && $i['target_date'] < $today; ?>
-					<tr>
-						<td class="open-item" colspan="4">
-							<a href="/projects/<?= (int) $i['pid'] ?>#task-<?= (int) $i['id'] ?>"><?= $i['parent_name'] ? '<span class="muted">' . e($i['parent_name']) . ' &rsaquo;</span> ' : '' ?><?= e($i['name']) ?></a>
-							<?php if ($i['needed'] === null): ?><span class="chip chip-orange">Needed?</span><?php endif; ?>
-							<?php if ($i['note']): ?><span class="muted small"> &middot; <?= e($i['note']) ?></span><?php endif; ?>
-						</td>
-						<td class="<?= $overdue ? 'text-red' : '' ?>"><?= e(fmt_date($i['target_date'])) ?></td>
-					</tr>
-				<?php endforeach; ?>
-				</tbody>
-			<?php endforeach; ?>
-		</table>
 	<?php endif; ?>
 </section>
 
