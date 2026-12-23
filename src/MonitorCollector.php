@@ -688,7 +688,7 @@ final class MonitorCollector
 	}
 
 	/**
-	 * SolarEdge credits left this cycle: SolarEdge's own balance less the calls it has not counted yet,
+	 * SolarEdge credits left this cycle: SolarEdge's own balance less the calls made since it was read,
 	 * or the tracker's own count (from .env's cycle day and credits) when there is no recent balance.
 	 *
 	 * @return array{left:int, counted:int, reserve:int, reset:int, at:?int, runs_out:?string} counted = left
@@ -709,7 +709,7 @@ final class MonitorCollector
 		}
 		$counted = ($se['allocated'] ?? (int) (Config::get('SOLAREDGE_CREDITS') ?? 2000)) - self::callsSince('solaredge', $start);
 		return [
-			'left' => $se ? $se['remaining'] - self::callsSince('solaredge', $se['since']) : $counted,
+			'left' => $se ? $se['remaining'] - self::callsSince('solaredge', $se['at']) : $counted,
 			'counted' => $counted,
 			'reserve' => self::SE_SAFETY,
 			'reset' => $reset,
