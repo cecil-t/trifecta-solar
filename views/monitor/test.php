@@ -5,7 +5,7 @@ use App\Csrf;
  * @var array   $vendors          per manufacturer: label, source, configured, env, check [reads, cost], last (run row), last_ok
  * @var bool    $enlightenSession a saved Enlighten session exists
  * @var ?array  $smaStatus        signed_in_at, refresh_until (no tokens)
- * @var int     $seCreditsLeft    SolarEdge credits left this cycle
+ * @var array   $seCredits        SolarEdge credits from MonitorCollector::seCredits
  * @var ?array  $result           a check's reply plus url, call and at
  * @var ?string $error
  * @var array   $rows             sites or systems parsed from the check
@@ -17,7 +17,7 @@ $utc = static fn (?string $t): string => $t ? date('m/d/Y g:i A', (int) strtotim
 	<div>
 		<a href="/about#services" class="back">&larr; About</a>
 		<h1>Monitor APIs<?= help_link('monitor-apis') ?></h1>
-		<p class="muted">Connections the monitoring collector uses. Each check makes one call from the server and lists what came back; nothing is saved.</p>
+		<p class="muted">Connections the monitoring collector uses. Each check makes one call from the server and lists what came back; nothing is saved except SolarEdge's credit balance.</p>
 	</div>
 </div>
 
@@ -81,7 +81,18 @@ $utc = static fn (?string $t): string => $t ? date('m/d/Y g:i A', (int) strtotim
 					<?php elseif ($key === 'sma'): ?>
 						<dt>Session</dt><dd><?= $smaStatus ? 'Signed in ' . e($when($smaStatus['signed_in_at'])) . '<div class="muted small">Renews on its own until ' . e($when($smaStatus['refresh_until'])) . ', then the next pull signs in again.</div>' : 'None (the next pull signs in)' ?></dd>
 					<?php elseif ($key === 'solaredge'): ?>
-						<dt>Credits</dt><dd><?= number_format($seCreditsLeft) ?> left this cycle</dd>
+						<dt>Credits</dt>
+						<dd>
+							<?= number_format($seCredits['left']) ?> left this cycle
+							<?php if ($seCredits['at']): ?>
+								<div class="muted small">SolarEdge's balance <?= e($when($seCredits['at'])) ?>, less any calls since. The tracker's own count: <?= number_format($seCredits['counted']) ?> left.</div>
+							<?php else: ?>
+								<div class="muted small">By the tracker's own count; no recent balance from SolarEdge.</div>
+							<?php endif; ?>
+							<div class="muted small">Pulls keep <?= (int) $seCredits['reserve'] ?> in reserve.</div>
+						</dd>
+						<dt>Resets</dt><dd><?= e(date('m/d/Y', (int) strtotime($seCredits['reset']))) ?></dd>
+						<?php if ($seCredits['runs_out']): ?><dt>Projected to run out</dt><dd><?= e(date('m/d/Y', (int) strtotime($seCredits['runs_out']))) ?></dd><?php endif; ?>
 					<?php endif; ?>
 				</dl>
 
@@ -96,6 +107,12 @@ $utc = static fn (?string $t): string => $t ? date('m/d/Y g:i A', (int) strtotim
 							<button type="submit" class="btn btn-secondary" title="One request, free">Check daily energy</button>
 						</form>
 					<?php endif; ?>
+					<?php if ($key === 'solaredge'): ?>
+						<form method="post" action="/admin/monitor-test/solaredge-credits" data-busy="Checking...">
+							<?= Csrf::field() ?>
+							<button type="submit" class="btn btn-secondary" title="One request, free">Check credit balance</button>
+						</form>
+					<?php endif; ?>
 					<?php if ($key === 'enphase' && $enlightenSession): ?>
 						<form method="post" action="/admin/monitor-test/enlighten-forget">
 							<?= Csrf::field() ?>
@@ -108,7 +125,7 @@ $utc = static fn (?string $t): string => $t ? date('m/d/Y g:i A', (int) strtotim
 						</form>
 					<?php endif; ?>
 				</div>
-				<p class="muted small mt-sm">The check costs <?= e($v['check'][1]) ?>.<?= $key === 'growatt' ? ' Daily energy reads this month for the first stored site and shows the days as read.' : '' ?></p>
+				<p class="muted small mt-sm">The <?= $key === 'solaredge' ? 'site list ' : '' ?>check costs <?= e($v['check'][1]) ?>.<?= $key === 'solaredge' ? ' The credit balance is free.' : '' ?><?= $key === 'growatt' ? ' Daily energy reads this month for the first stored site and shows the days as read.' : '' ?></p>
 			<?php endif; ?>
 		</section>
 	<?php endforeach; ?>

@@ -10,13 +10,14 @@ use App\Growatt;
 use App\MonitorCollector;
 use App\Sma;
 use App\SolarEdge;
+use App\SolarEdgeCredits;
 use App\View;
 
 /**
  * About > Monitor APIs (admin): the monitoring collector's connections. Per manufacturer: whether it is
  * set up, its last scheduled pull, the session controls it needs (forgetting a saved session), and one
  * check button that makes a single list call and shows what came back (Growatt also has a check of its
- * daily energy curve). Responses are not stored.
+ * daily energy curve, SolarEdge of its credit balance). Only the credit balance is stored.
  */
 final class MonitorController
 {
@@ -98,6 +99,20 @@ final class MonitorController
 		$this->render($result, null);
 	}
 
+	/** SolarEdge's credit balance: a free call, and the one check whose answer is kept. */
+	public function solaredgeCredits(): void
+	{
+		if (!self::configured('solaredge')) {
+			$this->render(null, 'Add ' . implode(' and ', self::ENV['solaredge']) . ' to the server .env file.');
+			return;
+		}
+		$result = SolarEdgeCredits::fetch();
+		$result['raw'] = true;
+		$result['call'] = 'SolarEdge: credit balance';
+		$result['at'] = date('m/d/Y g:i:s A');
+		$this->render($result, null);
+	}
+
 	public function enlightenForget(): void
 	{
 		Enlighten::forget();
@@ -161,14 +176,13 @@ final class MonitorController
 				'last_ok' => Db::value("SELECT MAX(finished_at) FROM monitor_runs WHERE $scheduled AND ok = 1", [$key]),
 			];
 		}
-		[$seLeft] = MonitorCollector::seBudget();
 
 		View::render('monitor/test', [
 			'title' => 'Monitor APIs',
 			'vendors' => $vendors,
 			'enlightenSession' => Enlighten::hasSession(),
 			'smaStatus' => Sma::status(),
-			'seCreditsLeft' => $seLeft,
+			'seCredits' => MonitorCollector::seCredits(),
 			'result' => $result,
 			'error' => $error,
 			'rows' => $rows,

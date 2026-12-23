@@ -28,7 +28,8 @@ namespace App;
  *  - SolarEdge (V2 Free tier, 2,000 credits a cycle, 1 credit a call, 10 calls a minute): weekdays from
  *    8 AM, as often as the cycle's remaining credits allow, spread evenly over the weekdays left
  *    (sePace: every weekday when they cover one pull per weekday, otherwise every 2, 3... weekdays,
- *    recomputed each day). A pull is the site list, fleet alerts, then daily energy for each active
+ *    recomputed each day). The credits left come from SolarEdge itself (a free call, App\SolarEdgeCredits),
+ *    or from the count in monitor_runs when that call fails. A pull is the site list, fleet alerts, then daily energy for each active
  *    site since its last pull, so a skipped day is filled in by the next pull at no extra cost.
  *    Skips pending sites and sites with a site communication fault (nothing new to fetch; the next
  *    pull after the fault clears catches up).
@@ -95,7 +96,7 @@ final class MonitorCollector
 		[$due, $why] = match ($vendor) {
 			'enphase', 'growatt', 'sma' => $this->daytimeEvery30($vendor),
 			'apsystems' => $this->apDue(),
-			'solaredge' => $this->seDue(),
+			'solaredge' => $this->seDue(!$dryRun),
 		};
 		if (!$due && !$force) {
 			return [self::stamp() . " $label: not due ($why)."];
@@ -616,7 +617,8 @@ final class MonitorCollector
 		return $used >= self::AP_MONTHLY_CAP ? [false, "$used calls used this month"] : [true, ''];
 	}
 
-	private function seDue(): array
+	/** $ask: read SolarEdge's credit balance (free) before pacing; off for a dry run, which makes no calls. */
+	private function seDue(bool $ask): array
 	{
 		if ((int) date('N') >= 6) {
 			return [false, 'weekends are fetched on Monday'];
@@ -627,6 +629,9 @@ final class MonitorCollector
 		$last = self::lastOk('solaredge');
 		if ($last !== null && date('Y-m-d', $last) === date('Y-m-d')) {
 			return [false, 'already pulled today'];
+		}
+		if ($ask) {
+			SolarEdgeCredits::refresh();
 		}
 		$pace = self::sePace();
 		if ($pace['pulls'] < 1) {
@@ -668,23 +673,48 @@ final class MonitorCollector
 		return $n;
 	}
 
-	/** @return array{0:int,1:int} credits left this cycle, weekdays left in the cycle including today */
+	/** @return array{0:int,1:int} credits pulls may still use this cycle, weekdays left in the cycle including today */
 	public static function seBudget(): array
 	{
-		$day = max(1, min(28, (int) (Config::get('SOLAREDGE_CYCLE_DAY') ?? 1)));
-		$credits = (int) (Config::get('SOLAREDGE_CREDITS') ?? 2000);
-		$start = mktime(0, 0, 0, (int) date('n'), $day, (int) date('Y'));
-		if ($start > time()) {
-			$start = strtotime('-1 month', $start);
-		}
-		$end = strtotime('+1 month', $start);
+		$c = self::seCredits();
+		$end = strtotime($c['reset']);
 		$weekdays = 0;
-		for ($t = strtotime(date('Y-m-d')); $t < $end; $t += 86400) {
+		for ($t = strtotime(date('Y-m-d')); $t < $end; $t = strtotime('+1 day', $t)) {
 			if ((int) date('N', $t) < 6) {
 				$weekdays++;
 			}
 		}
-		return [$credits - self::SE_SAFETY - self::callsSince('solaredge', $start), max(1, $weekdays)];
+		return [$c['left'] - self::SE_SAFETY, max(1, $weekdays)];
+	}
+
+	/**
+	 * SolarEdge credits left this cycle: SolarEdge's own balance less the calls made since it was read,
+	 * or the tracker's own count (from .env's cycle day and credits) when there is no recent balance.
+	 *
+	 * @return array{left:int, counted:int, reserve:int, reset:string, at:?int, runs_out:?string} counted = left
+	 *         by the tracker's own count; at = when SolarEdge gave the balance, null when going by the count
+	 */
+	public static function seCredits(): array
+	{
+		$se = SolarEdgeCredits::current();
+		$day = max(1, min(28, (int) (Config::get('SOLAREDGE_CYCLE_DAY') ?? 1)));
+		$start = mktime(0, 0, 0, (int) date('n'), $day, (int) date('Y'));
+		if ($start > time()) {
+			$start = strtotime('-1 month', $start);
+		}
+		$reset = $se['reset'] ?? date('Y-m-d', strtotime('+1 month', $start));
+		if (isset($se['start'])) {
+			$start = strtotime($se['start']);
+		}
+		$counted = ($se['allocated'] ?? (int) (Config::get('SOLAREDGE_CREDITS') ?? 2000)) - self::callsSince('solaredge', $start);
+		return [
+			'left' => $se ? $se['remaining'] - self::callsSince('solaredge', $se['at']) : $counted,
+			'counted' => $counted,
+			'reserve' => self::SE_SAFETY,
+			'reset' => $reset,
+			'at' => $se['at'] ?? null,
+			'runs_out' => $se['runs_out'] ?? null,
+		];
 	}
 
 	private static function seNeeded(): int

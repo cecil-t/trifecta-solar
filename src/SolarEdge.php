@@ -6,7 +6,8 @@ namespace App;
 /**
  * Minimal client for the SolarEdge Monitoring API V2 (monitoringapi.solaredge.com/v2).
  * The Fleet Access key comes from .env (SOLAREDGE_API_KEY) and is sent only in the X-API-Key header,
- * never in a URL, so it does not end up in logs or on any page. Every call costs 1 credit.
+ * never in a URL, so it does not end up in logs or on any page. Every call costs 1 credit,
+ * except the credit balance (App\SolarEdgeCredits), which is free.
  */
 final class SolarEdge
 {

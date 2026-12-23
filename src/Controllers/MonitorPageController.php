@@ -256,7 +256,6 @@ final class MonitorPageController
 		unset($v);
 		$vendors = array_filter($vendors, static fn ($v) => $v['systems'] > 0 || $v['run']['last_ok'] || $v['run']['failed']);
 
-		[$seLeft] = MonitorCollector::seBudget();
 		[$months, $monthsFrom] = self::monthTotals(array_keys($vendors));
 		$sePace = MonitorCollector::sePace();
 		return [
@@ -268,7 +267,7 @@ final class MonitorPageController
 			'attention' => $attention,
 			'tickets' => \App\MonitorTicket::openTickets(array_column($attention, 'site_id')),
 			'yearStart' => $year,
-			'seCreditsLeft' => $seLeft,
+			'seCreditsLeft' => MonitorCollector::seCredits()['left'],
 			'noProductionDays' => self::NO_PRODUCTION_DAYS,
 			'months' => $months,
 			'monthsFrom' => $monthsFrom,
