@@ -295,6 +295,40 @@
 	});
 	applyPhases();
 	phone.addEventListener('change', applyPhases);
+	// Arriving on a #task-123 link (dashboard, Overdue card): the browser jumps to the row while the
+	// page is still loading, then phases above it fold and cards fill in, so the row ends up above
+	// the screen. Bring it to the middle once the page has loaded, and again while the page keeps
+	// changing size for a moment after, until the person scrolls or taps themselves.
+	// A task with sub-tasks is a block; aim at its own row, not the middle of the block
+	const hashRow = () => {
+		const t = /^#task-\d+$/.test(location.hash) ? document.querySelector(location.hash) : null;
+		return t && t.classList.contains('task') ? (t.querySelector(':scope > .trow') || t) : t;
+	};
+	const flash = (row) => { row.classList.remove('row-flash'); void row.offsetWidth; row.classList.add('row-flash'); };
+	const hashTask = hashRow();
+	if (hashTask) {
+		flash(hashTask);
+		let follow = true;
+		const stop = () => { follow = false; };
+		['wheel', 'touchstart', 'keydown', 'mousedown'].forEach((t) => window.addEventListener(t, stop, { once: true, passive: true }));
+		const show = () => { if (follow) requestAnimationFrame(() => hashTask.scrollIntoView({ block: 'center' })); };
+		const start = () => {
+			show();
+			const ro = new ResizeObserver(show);
+			ro.observe(document.body);
+			setTimeout(() => { ro.disconnect(); follow = false; }, 2500);
+		};
+		if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
+	}
+	// Following a #task link on this page (the Overdue card): middle of the screen too, not
+	// tucked under the floating headers at the top
+	window.addEventListener('hashchange', () => {
+		const row = hashRow();
+		if (!row) return;
+		row.closest('.phase-block')?.classList.remove('is-collapsed');
+		requestAnimationFrame(() => row.scrollIntoView({ block: 'center' }));
+		flash(row);
+	});
 	// A link to a task (the Overdue card) opens its phase first, so the jump lands on the row.
 	document.addEventListener('click', (ev) => {
 		const a = ev.target.closest('a[href^="#task-"]');
