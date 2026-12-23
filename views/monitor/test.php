@@ -85,13 +85,13 @@ $utc = static fn (?string $t): string => $t ? date('m/d/Y g:i A', (int) strtotim
 						<dd>
 							<?= number_format($seCredits['left']) ?> left this cycle
 							<?php if ($seCredits['at']): ?>
-								<div class="muted small">SolarEdge's balance <?= e($when($seCredits['at'])) ?>, less any calls since. The tracker's own count: <?= number_format($seCredits['counted']) ?> left.</div>
+								<div class="muted small">SolarEdge's balance <?= e($when($seCredits['at'])) ?>, less any calls it has not counted yet. The tracker's own count: <?= number_format($seCredits['counted']) ?> left.</div>
 							<?php else: ?>
 								<div class="muted small">By the tracker's own count; no recent balance from SolarEdge.</div>
 							<?php endif; ?>
 							<div class="muted small">Pulls keep <?= (int) $seCredits['reserve'] ?> in reserve.</div>
 						</dd>
-						<dt>Resets</dt><dd><?= e(date('m/d/Y', (int) strtotime($seCredits['reset']))) ?></dd>
+						<dt>Resets</dt><dd><?= e($when($seCredits['reset'])) ?></dd>
 						<?php if ($seCredits['runs_out']): ?><dt>Projected to run out</dt><dd><?= e(date('m/d/Y', (int) strtotime($seCredits['runs_out']))) ?></dd><?php endif; ?>
 					<?php endif; ?>
 				</dl>

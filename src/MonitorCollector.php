@@ -677,7 +677,7 @@ final class MonitorCollector
 	public static function seBudget(): array
 	{
 		$c = self::seCredits();
-		$end = strtotime($c['reset']);
+		$end = $c['reset'];
 		$weekdays = 0;
 		for ($t = strtotime(date('Y-m-d')); $t < $end; $t = strtotime('+1 day', $t)) {
 			if ((int) date('N', $t) < 6) {
@@ -688,11 +688,12 @@ final class MonitorCollector
 	}
 
 	/**
-	 * SolarEdge credits left this cycle: SolarEdge's own balance less the calls made since it was read,
+	 * SolarEdge credits left this cycle: SolarEdge's own balance less the calls it has not counted yet,
 	 * or the tracker's own count (from .env's cycle day and credits) when there is no recent balance.
 	 *
-	 * @return array{left:int, counted:int, reserve:int, reset:string, at:?int, runs_out:?string} counted = left
-	 *         by the tracker's own count; at = when SolarEdge gave the balance, null when going by the count
+	 * @return array{left:int, counted:int, reserve:int, reset:int, at:?int, runs_out:?string} counted = left
+	 *         by the tracker's own count; at = when SolarEdge gave the balance, null when going by the count;
+	 *         runs_out only when that comes before the reset
 	 */
 	public static function seCredits(): array
 	{
@@ -702,18 +703,18 @@ final class MonitorCollector
 		if ($start > time()) {
 			$start = strtotime('-1 month', $start);
 		}
-		$reset = $se['reset'] ?? date('Y-m-d', strtotime('+1 month', $start));
+		$reset = $se['reset'] ?? strtotime('+1 month', $start);
 		if (isset($se['start'])) {
-			$start = strtotime($se['start']);
+			$start = $se['start'];
 		}
 		$counted = ($se['allocated'] ?? (int) (Config::get('SOLAREDGE_CREDITS') ?? 2000)) - self::callsSince('solaredge', $start);
 		return [
-			'left' => $se ? $se['remaining'] - self::callsSince('solaredge', $se['at']) : $counted,
+			'left' => $se ? $se['remaining'] - self::callsSince('solaredge', $se['since']) : $counted,
 			'counted' => $counted,
 			'reserve' => self::SE_SAFETY,
 			'reset' => $reset,
 			'at' => $se['at'] ?? null,
-			'runs_out' => $se['runs_out'] ?? null,
+			'runs_out' => isset($se['runs_out']) && strtotime($se['runs_out']) < $reset ? $se['runs_out'] : null,
 		];
 	}
 

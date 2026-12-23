@@ -7,7 +7,7 @@ namespace App;
  * SolarEdge's own figure for the API credits left this billing cycle (GET /accounts/credits, which costs
  * no credits). The last good reply is kept in solaredge-credits.json next to the database, so pages
  * never wait on a call; MonitorCollector refreshes it before deciding on a pull and takes off the calls
- * it has made since. When there is no usable reply, the collector goes by its own count alone.
+ * SolarEdge has not counted yet. When there is no usable reply, the collector goes by its own count alone.
  */
 final class SolarEdgeCredits
 {
@@ -25,7 +25,7 @@ final class SolarEdgeCredits
 	{
 		$at = time();
 		$r = SolarEdge::get('/accounts/credits');
-		$credits = $r['status'] === 200 ? self::parse($r['json']) : null;
+		$credits = $r['status'] === 200 ? self::parse($r['json'], $at) : null;
 		$data = $credits !== null ? ['at' => $at] + $credits : (self::read() ?? []);
 		self::write(['tried_at' => $at] + $data);
 		return $r;
@@ -42,84 +42,51 @@ final class SolarEdgeCredits
 	/**
 	 * The last balance while it can still be used: not too old, and its cycle not over.
 	 *
-	 * @return ?array{at:int, remaining:int, allocated:?int, start:?string, reset:?string, runs_out:?string}
+	 * @return ?array{at:int, since:int, remaining:int, allocated:?int, start:?int, reset:?int, runs_out:?string}
 	 */
 	public static function current(): ?array
 	{
 		$d = self::read();
-		if (!isset($d['at'], $d['remaining']) || (int) $d['at'] < time() - self::MAX_AGE) {
+		if (!isset($d['at'], $d['since'], $d['remaining']) || $d['at'] < time() - self::MAX_AGE) {
 			return null;
 		}
-		if (!empty($d['reset']) && strtotime((string) $d['reset']) <= time() && (int) $d['at'] < strtotime((string) $d['reset'])) {
+		if (isset($d['reset']) && $d['reset'] <= time()) {
 			return null;
 		}
-		return [
-			'at' => (int) $d['at'],
-			'remaining' => (int) $d['remaining'],
-			'allocated' => isset($d['allocated']) ? (int) $d['allocated'] : null,
-			'start' => $d['start'] ?? null,
-			'reset' => $d['reset'] ?? null,
-			'runs_out' => $d['runs_out'] ?? null,
-		];
+		return array_intersect_key($d, array_flip(['at', 'since', 'remaining', 'allocated', 'start', 'reset', 'runs_out']));
 	}
 
 	/**
-	 * The figures out of a reply, wherever it nests them, or null without a remaining count (contracts
-	 * billed per device give null). Dates are kept as Y-m-d; reset is the first day of the next cycle.
-	 * Never more than the calls left before the hard cap.
+	 * The figures out of a reply read at $at, or null without a remaining count (contracts billed per
+	 * device give null). Never more than the calls left before the hard cap. The cycle turns over at a
+	 * time of day, not midnight, so start and reset are timestamps.
 	 *
-	 * @return ?array{remaining:int, allocated:?int, start:?string, reset:?string, runs_out:?string}
+	 * since = calls from here on are not in the balance yet. SolarEdge can be behind on today's calls:
+	 * lastConsumptionDate (a UTC date) is the last day it has counted, so later calls are ours to take off.
+	 *
+	 * @return ?array{since:int, remaining:int, allocated:?int, start:?int, reset:?int, runs_out:?string}
 	 */
-	public static function parse(mixed $json): ?array
+	public static function parse(mixed $json, int $at): ?array
 	{
-		if (!is_array($json)) {
+		if (!is_array($json) || !is_numeric($json['remaining'] ?? null)) {
 			return null;
 		}
-		$flat = [];
-		$walk = static function (array $a, string $prefix) use (&$walk, &$flat): void {
-			foreach ($a as $k => $v) {
-				is_array($v) ? $walk($v, $prefix . $k . '.') : $flat[strtolower($prefix . $k)] = $v;
-			}
-		};
-		$walk($json, '');
-		$number = static function (string $name) use ($flat): ?int {
-			foreach ($flat as $k => $v) {
-				if (preg_match('/(^|\.)' . $name . '$/', $k) && is_numeric($v)) {
-					return (int) $v;
-				}
-			}
-			return null;
-		};
-		$date = static function (string $pattern) use ($flat): ?string {
-			foreach ($flat as $k => $v) {
-				if (preg_match($pattern, $k) && is_string($v) && preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $v, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
-					return $m[0];
-				}
-			}
-			return null;
-		};
-		$remaining = $number('remaining');
-		if ($remaining === null) {
-			return null;
+		$time = static fn (string $key): ?int => is_string($json[$key] ?? null) ? (strtotime($json[$key]) ?: null) : null;
+		$remaining = (int) $json['remaining'];
+		if (is_numeric($json['hardCap'] ?? null) && is_numeric($json['consumed'] ?? null)) {
+			$remaining = min($remaining, (int) $json['hardCap'] - (int) $json['consumed']);
 		}
-		$cap = $number('hardcap');
-		$used = $number('consumed');
-		if ($cap !== null && $used !== null) {
-			$remaining = min($remaining, $cap - $used);
-		}
-		$start = $date('/(cycle|period).*(start|from)|(start|from).*(cycle|period)|(^|\.)start(date)?$/');
-		$end = $date('/(cycle|period).*(end|to$)|end.*(cycle|period)|(^|\.)end(date)?$/');
-		// An end given as the cycle's last day (the 9th for a cycle from the 10th) resets the day after
-		if ($start !== null && $end !== null && substr($start, 8) !== substr($end, 8)) {
-			$next = date('Y-m-d', (int) strtotime($end . ' +1 day'));
-			$end = substr($next, 8) === substr($start, 8) ? $next : $end;
-		}
+		$start = $time('cycleStart');
+		$last = is_string($json['lastConsumptionDate'] ?? null) ? strtotime(substr($json['lastConsumptionDate'], 0, 10) . ' 00:00:00 UTC') : false;
+		$since = $last !== false ? min($at, $last + 86400) : $at;
+		$out = $time('projectedDepletionDate');
 		return [
+			'since' => max($since, min($at, $start ?? 0)),
 			'remaining' => max(0, $remaining),
-			'allocated' => $number('allocated'),
+			'allocated' => is_numeric($json['allocated'] ?? null) ? (int) $json['allocated'] : null,
 			'start' => $start,
-			'reset' => $end,
-			'runs_out' => $date('/projecteddepletiondate$/'),
+			'reset' => $time('cycleEnd'),
+			'runs_out' => $out !== null ? date('Y-m-d', $out) : null,
 		];
 	}
 
