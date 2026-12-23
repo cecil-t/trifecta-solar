@@ -324,6 +324,13 @@ $monitorFields = static function () use ($v, $sel, $monitorChoices): string {
 		<a href="<?= $back ?>" class="btn btn-ghost">Cancel</a>
 	</div>
 </form>
+<?php if (!$isNew && \App\Auth::isAdmin()): ?>
+	<form method="post" action="/service/<?= (int) $id ?>/delete" class="mt" data-confirm="Delete service ticket <?= e($t['ticket_number']) ?> with its visits, comments and log? This can't be undone.">
+		<?= Csrf::field() ?>
+		<button class="btn btn-ghost btn-small">Delete ticket</button>
+		<span class="hint">For a ticket that turned out to be nothing. Admins only. The Google Drive folder, if any, stays.</span>
+	</form>
+<?php endif; ?>
 <?php endif; ?>
 
 <script src="<?= asset('assets/js/combobox.js') ?>"></script>

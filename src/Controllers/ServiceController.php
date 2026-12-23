@@ -629,6 +629,36 @@ final class ServiceController
 		return $v;
 	}
 
+	/**
+	 * Delete a ticket that turned out to be nothing, with its visits and log. Admins only. A note
+	 * stays on the linked project's log (or the customer's) so there's a record it existed.
+	 */
+	public function delete(int $id): void
+	{
+		if (!Auth::isAdmin()) {
+			View::render('errors/403', ['title' => 'Not allowed'], 'layout', 403);
+			exit;
+		}
+		$t = $this->find($id);
+		$desc = trim(preg_replace('/\s+/', ' ', (string) $t['description']));
+		$note = 'Deleted service ticket ' . $t['ticket_number'] . ' (opened ' . fmt_date((string) $t['opened_on']) . ')'
+			. ($desc !== '' ? ': ' . mb_strimwidth($desc, 0, 160, '...') : '');
+		Db::transaction(function () use ($id, $t, $note) {
+			// The log goes too: SQLite can hand this id to the next new ticket
+			Db::run("DELETE FROM activity_log WHERE entity_type = 'service' AND entity_id = ?", [$id]);
+			Db::run('DELETE FROM service_visits WHERE ticket_id = ?', [$id]);
+			Db::run('UPDATE todos SET service_id = NULL WHERE service_id = ?', [$id]);
+			Db::run('DELETE FROM service_tickets WHERE id = ?', [$id]);
+			if ($t['project_id']) {
+				Activity::event('project', (int) $t['project_id'], $note);
+			} elseif ($t['customer_id']) {
+				Activity::event('organization', (int) $t['customer_id'], $note);
+			}
+		});
+		flash('success', 'Service ticket ' . $t['ticket_number'] . ' deleted.');
+		redirect('/service');
+	}
+
 	private function find(int $id): array
 	{
 		$t = Service::find($id);

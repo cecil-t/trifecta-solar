@@ -198,6 +198,7 @@ $r->get('/service/{id}', [ServiceController::class, 'show']);
 $r->get('/service/{id}/edit', [ServiceController::class, 'edit']);
 $r->post('/service/{id}', [ServiceController::class, 'update']);
 $r->post('/service/{id}/quick', [ServiceController::class, 'quick']);
+$r->post('/service/{id}/delete', [ServiceController::class, 'delete']);
 $r->post('/service/{id}/comments', [ServiceController::class, 'comment']);
 $r->post('/service/{id}/visits', [ServiceController::class, 'addVisit']);
 $r->post('/service/{id}/visits/{visitId}', [ServiceController::class, 'updateVisit']);
