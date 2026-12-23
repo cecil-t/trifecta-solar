@@ -14,14 +14,24 @@ final class Claude
 	/** The endpoint (a property, so a test can point it at a stand-in server). */
 	public static string $url = 'https://api.anthropic.com/v1/messages';
 	public const API_VERSION = '2026-10-21';
-	public const DEFAULT_MODEL = 'claude-sonnet-5-5';
+	public const DEFAULT_MODEL = 'claude-sonnet-5-6';
 
 	/** Models offered, with list prices in dollars per million tokens (input, output). */
 	public const MODELS = [
+		'claude-sonnet-5-6' => ['Claude Sonnet 5.6', 2.0, 10.0],
 		'claude-sonnet-5-5' => ['Claude Sonnet 5.5', 2.0, 10.0],
 		'claude-haiku-5-5' => ['Claude Haiku 5.5', 0.10, 0.50],
 		'claude-opus-5-5' => ['Claude Opus 5.5', 4.0, 20.0],
 	];
+
+	/**
+	 * Models that always think before answering: the effort to ask for. Thinking is billed as output and
+	 * counts toward max_tokens, so these also get THINKING_ROOM on top of the answer's own limit.
+	 */
+	private const THINKING = ['claude-sonnet-5-6' => 'low'];
+	private const THINKING_ROOM = 14000;
+	/** Above about 21,000 the API wants the answer streamed, which this client does not do. */
+	private const MAX_TOKENS = 20000;
 
 	/** What each logged call was for. */
 	public const PURPOSES = ['bill' => 'Electric bill', 'bill_test' => 'Electric bill (test)', 'document' => 'Project document', 'check' => 'Connection check'];
@@ -46,7 +56,7 @@ final class Claude
 	/**
 	 * One request: $content is the user message's content blocks (text, image, document). With a
 	 * $schema the answer is JSON matching it. Returns ok, json (decoded answer) or error, plus
-	 * usage, cost and ms. Logged in ai_calls either way.
+	 * usage, cost and ms. $maxTokens is for the answer itself. Logged in ai_calls either way.
 	 *
 	 * @param list<array> $content
 	 * @return array{ok:bool, json?:mixed, text?:string, error?:string, input_tokens:int, output_tokens:int, cost:float, ms:int, model:string}
@@ -61,6 +71,10 @@ final class Claude
 		$body = ['model' => $model, 'max_tokens' => $maxTokens, 'system' => $system, 'messages' => [['role' => 'user', 'content' => $content]]];
 		if ($schema !== null) {
 			$body['output_config'] = ['format' => ['type' => 'json_schema', 'schema' => $schema]];
+		}
+		if (isset(self::THINKING[$model])) {
+			$body['max_tokens'] = min(self::MAX_TOKENS, $maxTokens + self::THINKING_ROOM);
+			$body['output_config']['effort'] = self::THINKING[$model];
 		}
 		$r = Http::request('POST', self::$url, [
 			'Authorization: Bearer ' . Config::get('ANTHROPIC_API_KEY'),
@@ -91,6 +105,8 @@ final class Claude
 			$stop = (string) ($j['stop_reason'] ?? '');
 			if ($stop === 'max_tokens') {
 				$error = 'The answer was cut off (too long).';
+			} elseif ($stop === 'schema_enforcement_failed') {
+				$error = 'The answer was not in the expected form.';
 			} elseif ($stop === 'refusal') {
 				$error = 'Claude declined to read this.';
 			}
