@@ -21,6 +21,7 @@ final class Claude
 		'claude-sonnet-5-6' => ['Claude Sonnet 5.6', 2.0, 10.0],
 		'claude-sonnet-5-5' => ['Claude Sonnet 5.5', 2.0, 10.0],
 		'claude-haiku-5-5' => ['Claude Haiku 5.5', 0.10, 0.50],
+		'claude-opus-5-6' => ['Claude Opus 5.6', 4.0, 20.0],
 		'claude-opus-5-5' => ['Claude Opus 5.5', 4.0, 20.0],
 	];
 
@@ -28,7 +29,7 @@ final class Claude
 	 * Models that always think before answering: the effort to ask for. Thinking is billed as output and
 	 * counts toward max_tokens, so these also get THINKING_ROOM on top of the answer's own limit.
 	 */
-	private const THINKING = ['claude-sonnet-5-6' => 'low'];
+	private const THINKING = ['claude-sonnet-5-6' => 'low', 'claude-opus-5-6' => 'low'];
 	private const THINKING_ROOM = 14000;
 	/** Above about 21,000 the API wants the answer streamed, which this client does not do. */
 	private const MAX_TOKENS = 20000;
