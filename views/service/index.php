@@ -51,7 +51,13 @@ $cols = 10;
 		<?php foreach ($list as $t): ?>
 			<tr id="ticket-<?= (int) $t['id'] ?>" data-href="/service/<?= (int) $t['id'] ?>" class="clickable">
 				<td><strong><?= e($t['ticket_number']) ?></strong></td>
-				<td class="small"><?= e(fmt_date($t['opened_on'])) ?></td>
+				<td class="small">
+					<?= e(fmt_date($t['opened_on'])) ?>
+					<?php if (!empty($t['last_activity'])): ?>
+						<?php $stale = Service::isStale($t); ?>
+						<div class="ticket-updated<?= $stale ? ' is-stale' : '' ?>"<?= $stale ? ' title="No comments or changes in ' . Service::STALE_DAYS . ' days"' : '' ?>>Updated <?= e(fmt_dt((string) $t['last_activity'], 'm/d/Y')) ?></div>
+					<?php endif; ?>
+				</td>
 				<td>
 					<a href="/service/<?= (int) $t['id'] ?>"><?= e($t['customer_name'] ?? '') ?></a>
 					<div class="muted small"><?= e($t['site_city'] ?? '') ?><?= $t['project_number'] ? ' &middot; ' . e($t['project_number']) : ((string) $t['trifecta_install'] === '0' ? ' &middot; not our install' : '') ?></div>

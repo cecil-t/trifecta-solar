@@ -30,7 +30,9 @@ final class Service
 			(SELECT COALESCE(SUM(parts_cents), 0) FROM service_visits v WHERE v.ticket_id = t.id AND v.confirmed = 1) AS parts_cents,
 			(SELECT COUNT(*) FROM service_visits v WHERE v.ticket_id = t.id AND v.confirmed = 1) AS visit_count,
 			(SELECT MIN(visit_date) FROM service_visits v WHERE v.ticket_id = t.id AND v.confirmed = 0) AS scheduled_on,
-			(SELECT COUNT(*) FROM service_visits v WHERE v.ticket_id = t.id AND v.confirmed = 0 AND v.visit_date <= '" . $today . "') AS confirm_due";
+			(SELECT COUNT(*) FROM service_visits v WHERE v.ticket_id = t.id AND v.confirmed = 0 AND v.visit_date <= '" . $today . "') AS confirm_due,
+			COALESCE((SELECT MAX(COALESCE(a.edited_at, a.created_at)) FROM activity_log a
+				WHERE a.entity_type = 'service' AND a.entity_id = t.id AND a.deleted_at IS NULL), t.updated_at, t.created_at) AS last_activity";
 	}
 
 	/** Next S + YY + NNN number for the current year. */
@@ -57,6 +59,24 @@ final class Service
 			$counts[$st === 'scheduled' ? 'open' : $st]++;
 		}
 		return $counts;
+	}
+
+	/** Days without a comment or change before a ticket that isn't closed counts as stale. */
+	public const STALE_DAYS = 14;
+
+	/**
+	 * Stale: not closed, and nothing on its log (comment, field change, visit) for STALE_DAYS.
+	 * A ticket waiting on a visit scheduled for today or later isn't stale.
+	 */
+	public static function isStale(array $t): bool
+	{
+		if (self::status($t) === 'done' || empty($t['last_activity'])) {
+			return false;
+		}
+		if (!empty($t['scheduled_on']) && $t['scheduled_on'] >= date('Y-m-d')) {
+			return false;
+		}
+		return strtotime((string) $t['last_activity']) < time() - self::STALE_DAYS * 86400;
 	}
 
 	/** Billable and SolarInsure work gets invoiced; Warranty and Closeout work does not. */
