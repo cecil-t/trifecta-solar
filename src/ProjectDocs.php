@@ -377,7 +377,9 @@ final class ProjectDocs
 			. 'Leave out what the project already records (the address, system size, panel and equipment counts, equipment models) unless the document differs from the project, which is worth saying. Leave out technical detail such as design loads, calculations, wind and snow figures, foundation sizes and test values: anyone who needs those opens the file. '
 			. 'Facts from the document only, no filler. Write about the document, never about your reading of it: no page counts, nothing about what you could or could not see, and no reasoning about which steps you did or did not mark. Use regular hyphens, never em dashes. '
 			. 'For a saved email, describe the email itself in its document entry (its attachments are separate documents). One comment covers the whole update: do not write one per document. '
-			. 'customer_action: what the customer must do, if the document asks something of them; else empty. Dates are YYYY-MM-DD.';
+			. 'Leave out routine boilerplate that comes with every permit or approval (the permit must be signed by the owner, post it on site, keep approved drawings on site, the owner arranges inspections, call ahead for an inspection) unless it is unusual for this job. '
+			. 'Say each point once. The tracker adds customer_action to the end of the comment, so do not also write it into the comment; a note on a step should not repeat a condition the comment already covers. '
+			. 'customer_action: only something the team must actually get from the customer to move the job forward (a signature on an interconnection agreement, a payment, a decision); not routine boilerplate; else empty. Dates are YYYY-MM-DD.';
 	}
 
 	/** @param list<array> $steps @param list<array> $planFiles */
