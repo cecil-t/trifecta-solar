@@ -2470,3 +2470,10 @@ label.radio-line input { width: 1rem; margin: 0 .55rem 0 0; vertical-align: -.1r
 .files-staged { margin: .6rem 0 0; }
 .files-staged li { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; padding: .2rem 0; overflow-wrap: anywhere; }
 .uploads-card [data-files-stage-row] { margin-top: .6rem; }
+.upload-file-row { display: flex; gap: 1rem; align-items: flex-start; padding: .7rem 0; border-bottom: 1px dashed var(--border); }
+.upload-file-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .45rem; }
+.upload-changes { display: flex; flex-direction: column; gap: .5rem; padding-top: .3rem; }
+.upload-batch-note { margin: 0; }
+@media (max-width: 640px) {
+	.upload-file-row { flex-direction: column; }
+}

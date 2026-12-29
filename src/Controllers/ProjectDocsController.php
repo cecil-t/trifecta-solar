@@ -8,12 +8,13 @@ use App\ProjectDocs;
 use App\Projects;
 
 /**
- * Upload file on a project page (one file a request, sent by service-files.js) and its review
- * cards: Apply files it and makes the checked changes, Discard leaves it in the project folder.
+ * Upload file on a project page: drive-upload.js sends each file on its own under one batch key,
+ * then asks for the batch to be read. Each batch is one review card: Apply files every file and
+ * makes the checked changes, Discard leaves the files in the project folder.
  */
 final class ProjectDocsController
 {
-	/** JSON: one file into the project's Drive folder, read by Claude, saved for review. */
+	/** JSON: one file of a batch into the project's Drive folder, saved unread. */
 	public function upload(int $id): void
 	{
 		header('Content-Type: application/json');
@@ -32,7 +33,21 @@ final class ProjectDocsController
 		}
 		set_time_limit(300);
 		$note = trim((string) ($_POST['note'] ?? ''));
-		echo json_encode(ProjectDocs::upload($id, $_FILES['file'], mb_substr($note, 0, 500)));
+		echo json_encode(ProjectDocs::stage($id, $_FILES['file'], mb_substr($note, 0, 500), (string) ($_POST['batch'] ?? '')));
+	}
+
+	/** Read a batch: JSON for the page's script, or a redirect for the card's Read button. */
+	public function read(int $id, int $batchId): void
+	{
+		$ok = (bool) Db::value('SELECT 1 FROM project_upload_batches WHERE id = ? AND project_id = ?', [$batchId, $id]);
+		$r = $ok ? ProjectDocs::readBatch($batchId) : ['ok' => false, 'error' => 'That upload is not on this project.'];
+		if (($_POST['json'] ?? '') === '1') {
+			header('Content-Type: application/json');
+			echo json_encode($r);
+			return;
+		}
+		flash($r['ok'] ? 'success' : 'error', $r['ok'] ? 'Read.' : (string) $r['error']);
+		redirect('/projects/' . $id . '#uploads');
 	}
 
 	/**
@@ -55,21 +70,21 @@ final class ProjectDocsController
 		echo '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="150" viewBox="0 0 120 150"><rect x="1" y="1" width="118" height="148" rx="8" fill="#f4f6f4" stroke="#d4dbd6"/><path d="M38 30h32l14 14v66H38z" fill="#fff" stroke="#9fb0a7" stroke-width="3"/><path d="M70 30v14h14" fill="none" stroke="#9fb0a7" stroke-width="3"/><text x="60" y="134" font-family="sans-serif" font-size="11" fill="#6b7a72" text-anchor="middle">No preview yet</text></svg>';
 	}
 
-	/** Apply or Discard one review card. */
-	public function resolve(int $id, int $uploadId): void
+	/** Apply or Discard one review card (a batch). */
+	public function resolve(int $id, int $batchId): void
 	{
-		if (!Db::value('SELECT 1 FROM project_uploads WHERE id = ? AND project_id = ?', [$uploadId, $id])) {
+		if (!Db::value('SELECT 1 FROM project_upload_batches WHERE id = ? AND project_id = ?', [$batchId, $id])) {
 			flash('error', 'That upload is not on this project.');
 			redirect('/projects/' . $id);
 		}
-		set_time_limit(120);
+		set_time_limit(180);
 		if (($_POST['action'] ?? '') === 'discard') {
-			if (ProjectDocs::discard($uploadId)) {
+			if (ProjectDocs::discard($batchId)) {
 				flash('success', 'Discarded.');
 			}
 			redirect('/projects/' . $id . '#uploads');
 		}
-		$r = ProjectDocs::apply($uploadId, $_POST);
+		$r = ProjectDocs::apply($batchId, $_POST);
 		flash($r['ok'] ? 'success' : 'error', $r['ok'] ? (string) $r['message'] : (string) $r['error']);
 		redirect('/projects/' . $id . '#uploads');
 	}

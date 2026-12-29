@@ -187,7 +187,8 @@ $r->post('/projects/{id}/tasks/{taskId}', [ProjectController::class, 'updateTask
 $r->post('/projects/{id}/tasks/{taskId}/duplicate', [ProjectController::class, 'duplicateTask']);
 $r->post('/projects/{id}/tasks/{taskId}/delete', [ProjectController::class, 'deleteTask']);
 $r->post('/projects/{id}/uploads', [App\Controllers\ProjectDocsController::class, 'upload']);
-$r->post('/projects/{id}/uploads/{uploadId}', [App\Controllers\ProjectDocsController::class, 'resolve']);
+$r->post('/projects/{id}/upload-batches/{batchId}', [App\Controllers\ProjectDocsController::class, 'resolve']);
+$r->post('/projects/{id}/upload-batches/{batchId}/read', [App\Controllers\ProjectDocsController::class, 'read']);
 $r->get('/projects/{id}/uploads/{uploadId}/thumb', [App\Controllers\ProjectDocsController::class, 'thumb']);
 
 // Comments on any log

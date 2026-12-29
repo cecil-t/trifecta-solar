@@ -42,24 +42,25 @@
 		document.querySelectorAll('[data-drive-make], [data-drive-made-note]').forEach((el) => el.remove());
 	};
 
-	const send = (file, note, set) => new Promise((resolve) => {
+	const send = (file, note, batch, set) => new Promise((resolve) => {
 		const fd = new FormData();
 		fd.append('_csrf', csrf);
 		fd.append('file', file, file.name);
 		if (note) fd.append('note', note);
+		if (batch) fd.append('batch', batch);
 		const xhr = new XMLHttpRequest();
 		xhr.open('POST', url);
 		xhr.upload.addEventListener('progress', (e) => {
 			if (e.lengthComputable) {
 				const pct = Math.round((e.loaded / e.total) * 100);
-				set(pct < 100 ? 'Uploading ' + pct + '%' : (reload ? 'Saving to Drive and reading...' : 'Saving to Drive...'));
+				set(pct < 100 ? 'Uploading ' + pct + '%' : 'Saving to Drive...');
 			}
 		});
 		xhr.addEventListener('load', () => {
 			let r = null;
 			try { r = JSON.parse(xhr.responseText); } catch (err) { r = null; }
 			if (r && r.ok) {
-				set(reload ? (r.read === false ? 'Uploaded; Claude could not read it (see below)' : 'Uploaded and read') : 'Added', 'ok');
+				set(reload ? 'Saved' : 'Added', 'ok');
 				resolve(r);
 			} else {
 				set(r && r.error ? r.error : 'Not added: the server did not answer as expected. Reload the page and try again.', 'error');
@@ -130,6 +131,12 @@
 		busy = true;
 		pick.classList.add('is-busy');
 		const note = noteInput ? noteInput.value.trim() : '';
+		// A project's files uploaded together are one batch, read together once all are in
+		let batch = '';
+		let batchId = 0;
+		if (reload && window.crypto && window.crypto.getRandomValues) {
+			batch = Array.from(window.crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+		}
 		const jobs = files.map((f) => ({ file: f, set: line(f.name) }));
 		let photos = 0;
 		let others = 0;
@@ -142,8 +149,9 @@
 				continue;
 			}
 			job.set('Uploading');
-			const r = await send(job.file, note, job.set);
+			const r = await send(job.file, note, batch, job.set);
 			if (r) {
+				batchId = r.batch_id || batchId;
 				if (r.photo) { photos++; } else { others++; }
 				folderUrl = r.folder_url || folderUrl;
 				if (r.ticket_folder_url) showFolder(r.ticket_folder_url);
@@ -155,6 +163,22 @@
 		pick.classList.remove('is-busy');
 		if (sendBtn) sendBtn.disabled = false;
 		if (photos + others === 0) return;
+		if (reload && batchId) {
+			const li = document.createElement('li');
+			li.className = 'files-summary';
+			li.textContent = 'Claude is reading ' + (photos + others === 1 ? 'it' : 'them together') + '...';
+			list.append(li);
+			const fd = new FormData();
+			fd.append('_csrf', csrf);
+			fd.append('json', '1');
+			try {
+				const res = await fetch(url.replace(/\/uploads$/, '/upload-batches/' + batchId + '/read'), { method: 'POST', body: fd, credentials: 'same-origin' });
+				const r = await res.json().catch(() => null);
+				li.textContent = r && r.ok ? 'Read.' : 'Saved, but not read: ' + (r && r.error ? r.error : 'try Read now below.');
+			} catch (err) {
+				li.textContent = 'Saved, but not read. Use Read now below.';
+			}
+		}
 		if (reload) {
 			if (noteInput) noteInput.value = '';
 			if (!failed) {

@@ -146,6 +146,27 @@ final class GoogleDrive
 		return ['ok' => true, 'bytes' => $img['body'], 'type' => $type];
 	}
 
+	/** A file's contents, for reading it again (nothing is kept). @return array{ok:bool, bytes?:string, error?:string} */
+	public static function download(string $id): array
+	{
+		$token = self::token();
+		if (!$token['ok']) {
+			return ['ok' => false, 'error' => $token['error']];
+		}
+		$r = Http::request('GET', self::$api . '/files/' . rawurlencode($id) . '?' . http_build_query(['alt' => 'media', 'supportsAllDrives' => 'true']),
+			['Authorization: Bearer ' . $token['token'], 'Accept: */*'], '', 120);
+		$status = 0;
+		foreach ($r['headers'] as $h) {
+			if (preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) {
+				$status = (int) $m[1];
+			}
+		}
+		if ($status !== 200 || $r['body'] === '') {
+			return ['ok' => false, 'error' => 'Could not open the file in Google Drive (' . ($status ?: 'no answer') . ').'];
+		}
+		return ['ok' => true, 'bytes' => $r['body']];
+	}
+
 	public static function fileUrl(string $id): string
 	{
 		return 'https://drive.google.com/file/d/' . rawurlencode($id) . '/view';
