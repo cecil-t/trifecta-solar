@@ -197,6 +197,7 @@ $r->get('/service/new', [ServiceController::class, 'create']);
 $r->post('/service', [ServiceController::class, 'store']);
 $r->get('/service/{id}', [ServiceController::class, 'show']);
 $r->get('/service/{id}/edit', [ServiceController::class, 'edit']);
+$r->get('/service/{id}/sheet', [ServiceController::class, 'sheet']);
 $r->post('/service/{id}', [ServiceController::class, 'update']);
 $r->post('/service/{id}/quick', [ServiceController::class, 'quick']);
 $r->post('/service/{id}/delete', [ServiceController::class, 'delete']);

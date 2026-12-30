@@ -445,6 +445,16 @@ final class ServiceController
 		]);
 	}
 
+	/** The printable one-page field service sheet the crew takes to the site. */
+	public function sheet(int $id): void
+	{
+		$t = $this->find($id);
+		View::render('service/sheet', [
+			'title' => $t['ticket_number'] . ' field service sheet',
+			't' => $t,
+		] + \App\FieldSheet::data($t), 'print_layout');
+	}
+
 	public function comment(int $id): void
 	{
 		$this->find($id);

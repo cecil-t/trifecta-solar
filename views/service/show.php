@@ -53,6 +53,7 @@ foreach ($steps as $i => [, $done]) {
 			<?php // From the linked monitoring system: straight to it where the vendor allows, else the portal's home ?>
 			<a href="<?= e($portal['url']) ?>" target="_blank" rel="noopener" class="btn btn-secondary"<?= $portal['deep'] ? '' : ' title="Opens the portal; look for ' . e($portal['name']) . '"' ?>>Monitoring portal &#8599;</a>
 		<?php endif; ?>
+		<a href="<?= $back ?>/sheet" class="btn btn-secondary">Print field sheet</a>
 		<a href="<?= $back ?>/edit" class="btn btn-primary">Edit</a>
 	</div>
 </div>

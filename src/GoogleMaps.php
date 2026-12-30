@@ -7,8 +7,10 @@ namespace App;
  * Google Maps Platform, called only from the server (the key never reaches a browser, so the
  * Content Security Policy stays as is): Geocoding (address to point and parts), Solar API Building
  * Insights (roof segments with pitch, azimuth, area and sun), Maps Static (an aerial image, passed
- * through to the browser, never stored) and Map Tiles (satellite tiles for the site layout, passed
- * through the same way; only the tile session token is kept, in a file next to the database).
+ * through to the browser, never stored), Street View Static (a street photo for the field service
+ * sheet, same way; optional: without that API on the key the sheet leaves it out) and Map Tiles
+ * (satellite tiles for the site layout, passed through the same way; only the tile session token
+ * is kept, in a file next to the database).
  *
  * Needs GOOGLE_MAPS_API_KEY in .env: a key restricted to the server's IP and to those APIs.
  */
@@ -17,6 +19,7 @@ final class GoogleMaps
 	private const GEOCODE = 'https://maps.googleapis.com/maps/api/geocode/json';
 	private const BUILDING = 'https://solar.googleapis.com/v1/buildingInsights:findClosest';
 	private const STATIC_MAP = 'https://maps.googleapis.com/maps/api/staticmap';
+	private const STREET_VIEW = 'https://maps.googleapis.com/maps/api/streetview';
 	private const TILE_SESSION = 'https://tile.googleapis.com/v1/createSession';
 	private const TILES = 'https://tile.googleapis.com/v1/2dtiles/';
 	private const VIEWPORT = 'https://tile.googleapis.com/tile/v1/viewport';
@@ -196,18 +199,47 @@ final class GoogleMaps
 	 *
 	 * @return array{ok:bool, error?:string, type?:string, bytes?:string}
 	 */
-	public static function aerial(float $lat, float $lon, int $zoom = 20): array
+	public static function aerial(float $lat, float $lon, int $zoom = 20, bool $marker = false): array
 	{
 		if (!self::configured()) {
 			return ['ok' => false, 'error' => 'Add GOOGLE_MAPS_API_KEY to the server .env file.'];
 		}
-		$url = self::STATIC_MAP . '?' . http_build_query(['center' => sprintf('%.6F,%.6F', $lat, $lon), 'zoom' => max(15, min(21, $zoom)),
-			'size' => '640x400', 'scale' => 2, 'maptype' => 'satellite', 'key' => Config::get('GOOGLE_MAPS_API_KEY')]);
+		$point = sprintf('%.6F,%.6F', $lat, $lon);
+		$url = self::STATIC_MAP . '?' . http_build_query(['center' => $point, 'zoom' => max(15, min(21, $zoom)),
+			'size' => '640x400', 'scale' => 2, 'maptype' => $marker ? 'hybrid' : 'satellite', 'key' => Config::get('GOOGLE_MAPS_API_KEY')]
+			+ ($marker ? ['markers' => 'color:red|' . $point] : []));
 		[$status, $type, $body] = self::fetch($url);
 		if ($status !== 200 || !str_starts_with($type, 'image/') || $body === '') {
 			return ['ok' => false, 'error' => 'Maps Static said: HTTP ' . $status . ', ' . self::mask(trim(substr(strip_tags($body), 0, 300)))];
 		}
 		return ['ok' => true, 'type' => $type, 'bytes' => $body];
+	}
+
+	/**
+	 * A Street View photo looking at a point from the nearest street, as bytes. Asks the free
+	 * metadata endpoint first so a place with no coverage costs nothing. Needs the Street View
+	 * Static API allowed on the key; without it this just fails and callers leave the photo out.
+	 *
+	 * @return array{ok:bool, error?:string, type?:string, bytes?:string, date?:string}
+	 */
+	public static function streetView(float $lat, float $lon): array
+	{
+		if (!self::configured()) {
+			return ['ok' => false, 'error' => 'Add GOOGLE_MAPS_API_KEY to the server .env file.'];
+		}
+		$point = sprintf('%.6F,%.6F', $lat, $lon);
+		$common = ['location' => $point, 'source' => 'outdoor', 'radius' => 80, 'key' => Config::get('GOOGLE_MAPS_API_KEY')];
+		[$status, , $body] = self::fetch(self::STREET_VIEW . '/metadata?' . http_build_query($common));
+		$meta = json_decode($body, true);
+		if ($status !== 200 || ($meta['status'] ?? '') !== 'OK') {
+			return ['ok' => false, 'error' => 'Street View: ' . self::mask((string) ($meta['status'] ?? ('HTTP ' . $status)) . (isset($meta['error_message']) ? ', ' . $meta['error_message'] : ''))];
+		}
+		// No heading: Google points the camera from the photo's spot toward the location
+		[$status, $type, $body] = self::fetch(self::STREET_VIEW . '?' . http_build_query(['size' => '640x400', 'fov' => 75] + $common));
+		if ($status !== 200 || !str_starts_with($type, 'image/') || $body === '') {
+			return ['ok' => false, 'error' => 'Street View said: HTTP ' . $status];
+		}
+		return ['ok' => true, 'type' => $type, 'bytes' => $body, 'date' => (string) ($meta['date'] ?? '')];
 	}
 
 	/**
